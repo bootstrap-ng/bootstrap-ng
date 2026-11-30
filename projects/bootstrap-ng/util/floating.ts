@@ -55,6 +55,35 @@ export interface FloatingOptions {
 /** CSS position of a floating element. */
 export type BsPositionStrategy = 'absolute' | 'fixed';
 
+/** The reference of each positioned floating element, to find what opened it. */
+const references = new WeakMap<Element, Element>();
+
+/**
+ * Whether `node` is inside `container`, or inside a floating element (tooltip, popover,
+ * menu, suggestion list or date picker) opened from inside it, at any depth. Such
+ * elements are appended to the end of the page, outside the element that opened them.
+ */
+export function containsFloating(container: Node, node: Node | null): boolean {
+  const seen = new Set<Node>();
+  let current = node;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (container.contains(current)) {
+      return true;
+    }
+    let reference: Element | undefined;
+    for (
+      let element = current instanceof Element ? current : current.parentElement;
+      element && !reference;
+      element = element.parentElement
+    ) {
+      reference = references.get(element);
+    }
+    current = reference ?? null;
+  }
+  return false;
+}
+
 /**
  * Keeps `floating` positioned next to `reference` with Floating UI while either moves.
  * Sets `data-bs-placement` to the final placement, which Bootstrap's CSS reads for
@@ -123,9 +152,16 @@ export function autoPosition(
     }
   };
 
-  return autoUpdate(reference, floating, () => {
+  references.set(floating, reference);
+  const stop = autoUpdate(reference, floating, () => {
     void update();
   });
+  return () => {
+    stop();
+    if (references.get(floating) === reference) {
+      references.delete(floating);
+    }
+  };
 }
 
 /** Caps the floating element at the available height, but only when it needs it. */
