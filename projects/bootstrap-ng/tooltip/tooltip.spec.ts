@@ -159,6 +159,17 @@ describe('BsTooltip', () => {
     expect(host.hidden).toBe(1);
   });
 
+  it('hides when its trigger is hidden while shown, such as in a menu that closes', async () => {
+    const { fixture, host, button } = await setup();
+    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await vi.waitFor(() => expect(tooltip()?.classList).toContain('show'));
+
+    button.parentElement!.style.display = 'none';
+    await vi.waitFor(() => expect(host.hidden).toBe(1));
+    await fixture.whenStable();
+    expect(tooltip()).toBeNull();
+  });
+
   it('stays open while the pointer moves onto the tooltip', async () => {
     const { button } = await setup();
     button.dispatchEvent(new MouseEvent('mouseenter'));

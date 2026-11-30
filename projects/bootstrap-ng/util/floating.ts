@@ -44,6 +44,12 @@ export interface FloatingOptions {
    * is taller than that space.
    */
   fitHeight?: boolean;
+  /**
+   * Called instead of positioning when the reference is no longer rendered, such as
+   * when an ancestor is hidden with `display: none` or it left the page. Without it,
+   * Floating UI would place the floating element at the top left corner of the page.
+   */
+  onReferenceHidden?: () => void;
 }
 
 /** CSS position of a floating element. */
@@ -67,8 +73,13 @@ export function autoPosition(
       strategy = 'absolute',
       crossAxisShift = false,
       fitHeight = false,
+      onReferenceHidden,
       ...rest
     } = options();
+    if (!reference.isConnected || reference.getClientRects().length === 0) {
+      onReferenceHidden?.();
+      return;
+    }
     const middleware = [
       offset(rest.offset),
       flip({
