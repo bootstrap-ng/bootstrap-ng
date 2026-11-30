@@ -8,6 +8,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Calendar and datepicker: the previous and next buttons are disabled when `min` or `max` leaves nothing to pick before or after the months or years in view.
 - Calendar and datepicker: the days, months and years views stop at year 1 instead of moving on into year 0 and negative years, which threw an error.
 - Menu: clicks and focus in a popup opened from inside the menu, such as a popover, typeahead suggestions or a datepicker, no longer close it.
+- Menu and datepicker: a press that starts inside the menu, or in the datepicker field or popup, and ends outside, such as selecting text, no longer closes it.
 
 ## 6.0.0-alpha.11 - 2026-11-28
 

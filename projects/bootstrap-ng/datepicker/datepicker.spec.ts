@@ -161,6 +161,18 @@ describe('BsDatepicker', () => {
     expect(calendar()).toBeNull();
   });
 
+  it('stays open when a press starts in the field and ends outside', async () => {
+    const { fixture, root, input, calendar } = await setup();
+    input.focus();
+    await fixture.whenStable();
+    // Selecting the typed text and releasing outside fires the click on an element
+    // around both.
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    root.click();
+    await fixture.whenStable();
+    expect(calendar()).not.toBeNull();
+  });
+
   it('parses typed ISO dates and restores invalid text', async () => {
     const { fixture, input, component } = await setup();
     input.value = '2026-07-04';
