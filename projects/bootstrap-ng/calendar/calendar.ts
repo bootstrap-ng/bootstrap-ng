@@ -243,16 +243,21 @@ export function provideBsCalendarConfig(config: Partial<BsCalendarConfig>): Prov
   template: `
     <div data-vc="controls">
       @if (picker() !== 'months') {
+        <!-- aria-disabled rather than disabled, so a press that reaches the limit keeps focus on the button. -->
         <button
           type="button"
           data-vc-arrow="prev"
+          [class.opacity-50]="!canMove(-1)"
+          [attr.aria-disabled]="!canMove(-1) || null"
           [attr.aria-label]="picker() === 'years' ? prevYearsLabel() : prevLabel()"
-          (click)="picker() === 'years' ? moveYears(-1) : moveView(-1)"></button>
+          (click)="move(-1)"></button>
         <button
           type="button"
           data-vc-arrow="next"
+          [class.opacity-50]="!canMove(1)"
+          [attr.aria-disabled]="!canMove(1) || null"
           [attr.aria-label]="picker() === 'years' ? nextYearsLabel() : nextLabel()"
-          (click)="picker() === 'years' ? moveYears(1) : moveView(1)"></button>
+          (click)="move(1)"></button>
       }
     </div>
     <div
@@ -817,6 +822,36 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
       return null;
     }
     return iso === from ? 'first' : iso === to ? 'last' : '';
+  }
+
+  /**
+   * Whether the previous (-1) or next (1) button shows any date that `min` and `max`
+   * allow: the month before or after those in view, or the page of years.
+   */
+  protected canMove(direction: -1 | 1): boolean {
+    const min = this.min();
+    const max = this.max();
+    if (this.picker() === 'years') {
+      const start = this.yearsStart();
+      return direction < 0
+        ? !min || toIsoDate(start - 1, 11, 31) >= min
+        : !max || toIsoDate(start + YEARS_PER_PAGE, 0, 1) <= max;
+    }
+    const view = this.view();
+    return direction < 0
+      ? !min || addDays(view, -1) >= min
+      : !max || addMonths(view, Math.max(1, this.monthsCount())) <= max;
+  }
+
+  protected move(direction: -1 | 1): void {
+    if (!this.canMove(direction)) {
+      return;
+    }
+    if (this.picker() === 'years') {
+      this.moveYears(direction);
+    } else {
+      this.moveView(direction);
+    }
   }
 
   protected moveView(months: number): void {
