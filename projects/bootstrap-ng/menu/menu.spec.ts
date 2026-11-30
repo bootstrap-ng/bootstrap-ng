@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { BsPopover } from 'bootstrap-ng/popover';
 import { BsMenu, BsMenuToggle, BsSubmenu, provideBsMenuConfig } from './menu';
 
 @Component({
@@ -44,6 +45,25 @@ class Host {
   `,
 })
 class LinkToggleHost {}
+
+@Component({
+  imports: [BsMenu, BsMenuToggle, BsPopover],
+  template: `
+    <div style="position: fixed; top: -1000px">
+      <button type="button" class="toggle" [bsMenuToggle]="menu">Menu</button>
+      <div bsMenu #menu="bsMenu" [(open)]="open" autoClose="outside">
+        <button type="button" class="menu-item" [bsPopover]="details" [animation]="false">
+          Details
+        </button>
+      </div>
+      <button type="button" class="outside">Outside</button>
+    </div>
+    <ng-template #details><button type="button" class="in-popover">More</button></ng-template>
+  `,
+})
+class PopupHost {
+  readonly open = signal(false);
+}
 
 describe('BsMenu', () => {
   it('uses fixed positioning from the config', async () => {
@@ -243,6 +263,30 @@ describe('BsMenu', () => {
     search.click();
     await fixture.whenStable();
     expect(host.open()).toBe(true);
+  });
+
+  it('treats a popup opened from inside it as part of the menu', async () => {
+    const fixture = TestBed.createComponent(PopupHost);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const host = fixture.componentInstance;
+    root.querySelector<HTMLButtonElement>('.toggle')!.click();
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('.menu-item')!.click();
+    await vi.waitFor(() => expect(document.querySelector('.in-popover')).not.toBeNull());
+    const inPopover = document.querySelector<HTMLButtonElement>('.in-popover')!;
+    // The popover is at the end of the page, outside the menu.
+    expect(root.querySelector('.menu')!.contains(inPopover)).toBe(false);
+
+    inPopover.focus();
+    inPopover.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+
+    root.querySelector<HTMLButtonElement>('.outside')!.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+    document.querySelectorAll('.popover').forEach((popover) => popover.remove());
   });
 
   it('closes when focus moves outside', async () => {

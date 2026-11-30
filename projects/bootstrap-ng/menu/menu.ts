@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import {
   autoPosition,
+  containsFloating,
   BsPlacement,
   BsPositionStrategy,
   configToken,
@@ -129,6 +130,11 @@ export class BsMenu implements OnDestroy {
       return;
     }
     const inside = path.includes(this.element);
+    // A popup opened from inside the menu, such as a popover or a typeahead's suggestions,
+    // sits at the end of the page. Clicks in it belong to that popup, not to the menu.
+    if (!inside && containsFloating(this.element, event.target as Node | null)) {
+      return;
+    }
     const autoClose = this.autoClose();
     if (
       autoClose === false ||
@@ -155,7 +161,7 @@ export class BsMenu implements OnDestroy {
     const autoClose = this.autoClose();
     if (
       (autoClose === true || autoClose === 'outside') &&
-      !this.element.contains(target) &&
+      !containsFloating(this.element, target) &&
       !this.toggleElement?.contains(target)
     ) {
       this.hide();
