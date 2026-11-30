@@ -6,6 +6,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 - Tooltip and popover: hide when their trigger is hidden while open, such as an item of a menu that closes, instead of moving to the top left corner of the page.
 - Calendar and datepicker: the previous and next buttons are disabled when `min` or `max` leaves nothing to pick before or after the months or years in view.
+- Calendar and datepicker: the month and year views stop at year 1 instead of listing year 0 and negative years for dates in the first years.
 
 ## 6.0.0-alpha.11 - 2026-11-28
 
