@@ -185,6 +185,54 @@ describe('BsCalendar', () => {
     expect(button('2026-06-10').getAttribute('aria-label')).toBe('Wednesday, June 10, 2026');
   });
 
+  it('disables the arrow buttons at min and max', async () => {
+    @Component({
+      imports: [BsCalendar],
+      template: `<div
+        bsCalendar
+        locale="en-US"
+        min="2026-05-20"
+        max="2026-07-05"
+        value="2026-06-10"></div>`,
+    })
+    class LimitsHost {}
+    const fixture = TestBed.createComponent(LimitsHost);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement.querySelector('[bsCalendar]');
+    const prev = host.querySelector<HTMLButtonElement>('[data-vc-arrow="prev"]')!;
+    const next = host.querySelector<HTMLButtonElement>('[data-vc-arrow="next"]')!;
+    const month = () => host.querySelector('[data-vc="month"]')!.textContent.trim();
+    expect(prev.hasAttribute('aria-disabled')).toBe(false);
+    expect(next.hasAttribute('aria-disabled')).toBe(false);
+
+    prev.click();
+    await fixture.whenStable();
+    expect(month()).toBe('May');
+    expect(prev.getAttribute('aria-disabled')).toBe('true');
+    expect(prev.classList).toContain('opacity-50');
+    prev.click();
+    await fixture.whenStable();
+    expect(month()).toBe('May');
+
+    next.click();
+    next.click();
+    await fixture.whenStable();
+    expect(month()).toBe('July');
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    next.click();
+    await fixture.whenStable();
+    expect(month()).toBe('July');
+
+    // The years view: every year but 2026 is out of range.
+    host.querySelector<HTMLButtonElement>('button[data-vc="year"]')!.click();
+    await fixture.whenStable();
+    const yearPrev = host.querySelector<HTMLButtonElement>('[data-vc-arrow="prev"]')!;
+    const yearNext = host.querySelector<HTMLButtonElement>('[data-vc-arrow="next"]')!;
+    expect(yearPrev.getAttribute('aria-disabled')).toBe('true');
+    expect(yearNext.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('inherits the color mode unless colorMode forces one', async () => {
     const { fixture, host, component } = await setup();
     expect(host.style.colorScheme).toBe('inherit');
