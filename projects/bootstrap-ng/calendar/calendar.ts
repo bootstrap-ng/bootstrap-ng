@@ -67,6 +67,8 @@ const YEAR_COLUMNS = 5;
 /** Japanese era years, whose labels are wide, are listed one per row. */
 const WAREKI_YEAR_COLUMNS = 1;
 const YEARS_PER_PAGE = 15;
+/** Earliest year the month and year views show, so they never list year 0 or negative years. */
+const FIRST_YEAR = 1;
 
 interface CalendarMonth {
   id: string;
@@ -834,7 +836,7 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
     if (this.picker() === 'years') {
       const start = this.yearsStart();
       return direction < 0
-        ? !min || toIsoDate(start - 1, 11, 31) >= min
+        ? start > FIRST_YEAR && (!min || toIsoDate(start - 1, 11, 31) >= min)
         : !max || toIsoDate(start + YEARS_PER_PAGE, 0, 1) <= max;
     }
     const view = this.view();
@@ -990,7 +992,7 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
       this.pickerFocusMonth.set(month.getMonth());
     }
     if (picker === 'years') {
-      this.yearsStart.set(this.pickerYear() - Math.floor(YEARS_PER_PAGE / 2));
+      this.yearsStart.set(Math.max(FIRST_YEAR, this.pickerYear() - Math.floor(YEARS_PER_PAGE / 2)));
     }
     this.picker.set(picker);
     this.afterRender(() => {
@@ -1001,8 +1003,8 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
 
   /** Shows the previous or next page of years. */
   protected moveYears(pages: number): void {
-    this.yearsStart.update((start) => start + pages * YEARS_PER_PAGE);
-    this.pickerYear.update((year) => year + pages * YEARS_PER_PAGE);
+    this.yearsStart.update((start) => Math.max(FIRST_YEAR, start + pages * YEARS_PER_PAGE));
+    this.pickerYear.update((year) => Math.max(FIRST_YEAR, year + pages * YEARS_PER_PAGE));
     this.afterRender(() => this.centerYear());
   }
 
@@ -1069,14 +1071,18 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
       return;
     }
     if (months) {
-      const total = this.pickerYear() * 12 + value + step;
+      // A move before January of the first year stops there.
+      const total = Math.max(FIRST_YEAR * 12, this.pickerYear() * 12 + value + step);
       this.pickerYear.set(Math.floor(total / 12));
       this.pickerFocusMonth.set(((total % 12) + 12) % 12);
     } else {
-      const year = value + step;
+      // A move before the first year stops there, on the first page of years.
+      const year = Math.max(FIRST_YEAR, value + step);
       const start = this.yearsStart();
       this.pickerYear.set(year);
-      this.yearsStart.set(start + Math.floor((year - start) / YEARS_PER_PAGE) * YEARS_PER_PAGE);
+      this.yearsStart.set(
+        Math.max(FIRST_YEAR, start + Math.floor((year - start) / YEARS_PER_PAGE) * YEARS_PER_PAGE),
+      );
     }
     this.afterRender(() => this.focusPicker());
   }

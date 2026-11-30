@@ -233,6 +233,76 @@ describe('BsCalendar', () => {
     expect(yearNext.getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('starts the years view at year 1 for dates in the first years', async () => {
+    @Component({
+      imports: [BsCalendar],
+      template: `<div bsCalendar locale="en-US" value="0003-02-10"></div>`,
+    })
+    class EarlyHost {}
+    const fixture = TestBed.createComponent(EarlyHost);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement.querySelector('[bsCalendar]');
+    const years = () =>
+      [...host.querySelectorAll('[data-vc-years-year]')].map((year) =>
+        Number(year.getAttribute('data-vc-years-year')),
+      );
+    host.querySelector<HTMLButtonElement>('button[data-vc="year"]')!.click();
+    await fixture.whenStable();
+    expect(years()[0]).toBe(1);
+    expect(years()).toHaveLength(15);
+
+    const prev = host.querySelector<HTMLButtonElement>('[data-vc-arrow="prev"]')!;
+    expect(prev.getAttribute('aria-disabled')).toBe('true');
+    prev.click();
+    await fixture.whenStable();
+    expect(years()[0]).toBe(1);
+
+    // Arrow keys stop at year 1 instead of moving to year 0.
+    const first = host.querySelector<HTMLButtonElement>('[data-vc-years-year="1"]')!;
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await fixture.whenStable();
+    expect(years()[0]).toBe(1);
+    expect(document.activeElement).toBe(first);
+
+    // PageUp from a later year stops at year 1 rather than doing nothing.
+    const year = (value: number) =>
+      host.querySelector<HTMLButtonElement>(`[data-vc-years-year="${value}"]`)!;
+    year(9).focus();
+    year(9).dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+    await fixture.whenStable();
+    expect(years()[0]).toBe(1);
+    await vi.waitFor(() => expect(document.activeElement).toBe(year(1)));
+  });
+
+  it('keeps the page of years from year 1 when the arrow keys move before the page', async () => {
+    @Component({
+      imports: [BsCalendar],
+      template: `<div bsCalendar locale="en-US" value="0012-02-10"></div>`,
+    })
+    class PageHost {}
+    const fixture = TestBed.createComponent(PageHost);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement.querySelector('[bsCalendar]');
+    const firstYear = () =>
+      Number(host.querySelector('[data-vc-years-year]')!.getAttribute('data-vc-years-year'));
+    host.querySelector<HTMLButtonElement>('button[data-vc="year"]')!.click();
+    await fixture.whenStable();
+    // Centered on year 12, the page starts at year 5.
+    expect(firstYear()).toBe(5);
+    const seven = host.querySelector<HTMLButtonElement>('[data-vc-years-year="7"]')!;
+    seven.focus();
+    seven.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await fixture.whenStable();
+    expect(firstYear()).toBe(1);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(host.querySelector('[data-vc-years-year="2"]')),
+    );
+  });
+
   it('inherits the color mode unless colorMode forces one', async () => {
     const { fixture, host, component } = await setup();
     expect(host.style.colorScheme).toBe('inherit');
