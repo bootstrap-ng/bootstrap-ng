@@ -289,6 +289,24 @@ describe('BsMenu', () => {
     document.querySelectorAll('.popover').forEach((popover) => popover.remove());
   });
 
+  it('stays open when a press starts inside it and ends outside', async () => {
+    const { fixture, host, toggle, search, outside } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    // Selecting text in the field and releasing outside the menu fires the click on an
+    // element around both.
+    search.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    outside.parentElement!.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+
+    // The next click outside still closes it.
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    outside.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+  });
+
   it('closes when focus moves outside', async () => {
     const { fixture, host, toggle, items, outside } = await setup();
     toggle.click();

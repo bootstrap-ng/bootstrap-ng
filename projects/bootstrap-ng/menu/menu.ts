@@ -124,8 +124,26 @@ export class BsMenu implements OnDestroy {
   private stopPositioning: (() => void) | undefined;
   private pendingFocus: FocusTarget | null = null;
 
+  /** Where the current press started, to tell a drag out of the menu from a click. */
+  private pressTarget: EventTarget | null = null;
+  private readonly onDocumentPointerdown = (event: PointerEvent) => {
+    this.pressTarget = event.target;
+  };
+
   private readonly onDocumentClick = (event: MouseEvent) => {
+    const pressTarget = this.pressTarget;
+    this.pressTarget = null;
     const path = event.composedPath();
+    // A press that starts inside the menu (or a popup opened from it) and ends outside it,
+    // such as selecting text in a field of the menu, fires its click on an element around both. It is not a click
+    // outside the menu.
+    if (
+      pressTarget instanceof Node &&
+      containsFloating(this.element, pressTarget) &&
+      !path.includes(this.element)
+    ) {
+      return;
+    }
     if (this.toggleElement && path.includes(this.toggleElement)) {
       return;
     }
@@ -178,6 +196,7 @@ export class BsMenu implements OnDestroy {
       rendered = open;
       if (open) {
         this.startPositioning();
+        this.document.addEventListener('pointerdown', this.onDocumentPointerdown, true);
         this.document.addEventListener('click', this.onDocumentClick);
         this.document.addEventListener('focusin', this.onDocumentFocusin);
         if (this.pendingFocus) {
@@ -294,7 +313,9 @@ export class BsMenu implements OnDestroy {
   }
 
   private removeDocumentListeners(): void {
+    this.document.removeEventListener('pointerdown', this.onDocumentPointerdown, true);
     this.document.removeEventListener('click', this.onDocumentClick);
+    this.pressTarget = null;
     this.document.removeEventListener('focusin', this.onDocumentFocusin);
   }
 

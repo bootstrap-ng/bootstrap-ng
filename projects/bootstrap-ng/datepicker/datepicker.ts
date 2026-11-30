@@ -654,14 +654,24 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       }
     };
     const onFocusout = (event: FocusEvent) => this.onFocusout(event);
+    const isInside = (target: EventTarget | null) =>
+      target instanceof Node && (this.contains(target) || this.reference.contains(target));
+    // Where the current press started: one that starts in the field or the popup and
+    // ends outside, such as selecting the typed text, is a drag rather than a click.
+    let pressTarget: EventTarget | null = null;
+    const onDocumentPointerdown = (event: PointerEvent) => {
+      pressTarget = event.target;
+    };
     const onDocumentClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!this.contains(target) && !this.reference.contains(target)) {
+      const startedInside = isInside(pressTarget);
+      pressTarget = null;
+      if (!startedInside && !isInside(event.target)) {
         this.hide();
       }
     };
     host.addEventListener('keydown', onKeydown);
     host.addEventListener('focusout', onFocusout);
+    this.document.addEventListener('pointerdown', onDocumentPointerdown, true);
     this.document.addEventListener('click', onDocumentClick, true);
 
     this.cleanups = [
@@ -669,6 +679,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       () => completeSub.unsubscribe(),
       () => host.removeEventListener('keydown', onKeydown),
       () => host.removeEventListener('focusout', onFocusout),
+      () => this.document.removeEventListener('pointerdown', onDocumentPointerdown, true),
       () => this.document.removeEventListener('click', onDocumentClick, true),
       autoPosition(reference, host, () => ({ placement: this.placement(), offset: 4 })),
     ];
