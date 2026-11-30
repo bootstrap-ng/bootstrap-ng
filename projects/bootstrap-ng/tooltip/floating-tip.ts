@@ -393,6 +393,9 @@ export abstract class BsFloatingTip implements OnDestroy {
       offset: this.offset,
       fallbackPlacements: ['top', 'right', 'bottom', 'left'],
       arrow: tip.querySelector<HTMLElement>(`.${this.name}-arrow`),
+      // A trigger that is hidden while the tip is open, such as an item of a menu that
+      // just closed, leaves nothing to point at.
+      onReferenceHidden: () => void this.hide(),
     }));
     return tip;
   }

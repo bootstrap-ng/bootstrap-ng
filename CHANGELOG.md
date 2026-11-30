@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Tooltip and popover: hide when their trigger is hidden while open, such as an item of a menu that closes, instead of moving to the top left corner of the page.
+
 ## 6.0.0-alpha.11 - 2026-11-28
 
 - Table: the left and right arrow keys on a column resize handle follow the handle in right-to-left layouts.
