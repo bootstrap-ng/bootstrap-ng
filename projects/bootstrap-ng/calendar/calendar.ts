@@ -67,8 +67,10 @@ const YEAR_COLUMNS = 5;
 /** Japanese era years, whose labels are wide, are listed one per row. */
 const WAREKI_YEAR_COLUMNS = 1;
 const YEARS_PER_PAGE = 15;
-/** Earliest year the month and year views show, so they never list year 0 or negative years. */
+/** Earliest year the calendar shows, so it never lists year 0 or negative years. */
 const FIRST_YEAR = 1;
+/** 1 January of `FIRST_YEAR`, as an ISO date. */
+const FIRST_DAY = '0001-01-01';
 
 interface CalendarMonth {
   id: string;
@@ -841,7 +843,7 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
     }
     const view = this.view();
     return direction < 0
-      ? !min || addDays(view, -1) >= min
+      ? view > FIRST_DAY && (!min || addDays(view, -1) >= min)
       : !max || addMonths(view, Math.max(1, this.monthsCount())) <= max;
   }
 
@@ -857,7 +859,11 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
   }
 
   protected moveView(months: number): void {
-    this.view.set(addMonths(this.view(), months));
+    const view = addMonths(this.view(), months);
+    if (view < FIRST_DAY) {
+      return;
+    }
+    this.view.set(view);
     const focused = this.focused();
     if (!this.isInView(focused)) {
       this.focused.set(addMonths(focused, months));
@@ -1141,7 +1147,7 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
   }
 
   private skipDisabled(iso: string, next: string, step: (candidate: string) => string): string {
-    if (this.isDisabled() || !parseIsoDate(next)) {
+    if (this.isDisabled() || !parseIsoDate(next) || next < FIRST_DAY) {
       return iso;
     }
     if (!this.isDateDisabled(next)) {
@@ -1153,7 +1159,7 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
         return candidate;
       }
       const further = step(candidate);
-      if (further === candidate || !parseIsoDate(further)) {
+      if (further === candidate || !parseIsoDate(further) || further < FIRST_DAY) {
         break;
       }
       candidate = further;

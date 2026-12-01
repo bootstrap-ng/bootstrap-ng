@@ -303,6 +303,37 @@ describe('BsCalendar', () => {
     );
   });
 
+  it('stops the days view at January of year 1', async () => {
+    @Component({
+      imports: [BsCalendar],
+      template: `<div bsCalendar locale="en-US" value="0001-01-01"></div>`,
+    })
+    class FirstDayHost {}
+    const fixture = TestBed.createComponent(FirstDayHost);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement.querySelector('[bsCalendar]');
+    const heading = () =>
+      `${host.querySelector('[data-vc="month"]')!.textContent.trim()} ${host.querySelector('[data-vc="year"]')!.textContent.trim()}`;
+    const before = heading();
+    const prev = host.querySelector<HTMLButtonElement>('[data-vc-arrow="prev"]')!;
+    expect(prev.getAttribute('aria-disabled')).toBe('true');
+
+    prev.click();
+    await fixture.whenStable();
+    expect(heading()).toBe(before);
+
+    const first = host.querySelector<HTMLButtonElement>(
+      '[data-vc-date-btn][data-iso="0001-01-01"]',
+    )!;
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+    await fixture.whenStable();
+    expect(heading()).toBe(before);
+    expect(document.activeElement).toBe(first);
+  });
+
   it('inherits the color mode unless colorMode forces one', async () => {
     const { fixture, host, component } = await setup();
     expect(host.style.colorScheme).toBe('inherit');
