@@ -4,6 +4,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 ## Unreleased
 
+- Carousel: Alt, Ctrl, Cmd and Shift with the left and right arrow keys are left to the browser, so Alt+Left goes back again instead of changing the slide.
 - Calendar and datepicker: arrow keys and other navigation keys with Alt, Ctrl or Cmd are left to the browser, so Alt+Left goes back again instead of moving the focused date.
 
 ## 6.0.0-alpha.12 - 2026-12-01
