@@ -293,7 +293,14 @@ export class BsCarousel {
     if (!this.keyboard() || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as Element).tagName)) {
       return;
     }
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    // Leave modified arrow keys, such as Alt+Left for Back, to the browser.
+    if (
+      (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) {
       return;
     }
     event.preventDefault();

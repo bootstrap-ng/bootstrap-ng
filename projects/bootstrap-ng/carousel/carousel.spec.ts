@@ -263,6 +263,22 @@ describe('BsCarousel', () => {
     expect(host.active()).toBe(0);
   });
 
+  it('leaves modified arrow keys to the browser', async () => {
+    const { fixture, host, root } = await setup();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+        [modifier]: true,
+      });
+      root.dispatchEvent(event);
+      await fixture.whenStable();
+      expect(event.defaultPrevented).toBe(false);
+      expect(host.active()).toBe(0);
+    }
+  });
+
   it('announces the new slide, but not while autoplaying', async () => {
     const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
     const { fixture, host, q } = await setup((h) => h.autoplay.set(true));
