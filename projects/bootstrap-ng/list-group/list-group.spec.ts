@@ -7,7 +7,7 @@ import { BsListGroup, BsListGroupItem } from './list-group';
   template: `
     <div bsListGroup flush [horizontal]="horizontal()">
       <a bsListGroupItem href="#" active>Active</a>
-      <a bsListGroupItem href="#" disabled>Disabled link</a>
+      <a bsListGroupItem href="#disabled" disabled (click)="clicks = clicks + 1">Disabled link</a>
       <button type="button" bsListGroupItem disabled>Disabled button</button>
       <div bsListGroupItem theme="success">Plain</div>
     </div>
@@ -15,6 +15,7 @@ import { BsListGroup, BsListGroupItem } from './list-group';
 })
 class Host {
   readonly horizontal = signal<boolean | 'md'>(false);
+  clicks = 0;
 }
 
 describe('BsListGroup', () => {
@@ -37,5 +38,20 @@ describe('BsListGroup', () => {
     expect(link.tabIndex).toBe(-1);
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(plain.className).toBe('list-group-item theme-success');
+  });
+
+  it('stops clicks on a disabled link from navigating or reaching click handlers', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const link = root.querySelector<HTMLAnchorElement>('a[aria-disabled]')!;
+    let bubbled = 0;
+    root.addEventListener('click', () => bubbled++);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fixture.componentInstance.clicks).toBe(0);
+    expect(bubbled).toBe(0);
+    expect(location.hash).not.toBe('#disabled');
   });
 });

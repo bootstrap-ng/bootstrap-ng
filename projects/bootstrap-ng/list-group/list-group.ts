@@ -1,4 +1,12 @@
-import { booleanAttribute, computed, Directive, ElementRef, inject, input } from '@angular/core';
+import {
+  booleanAttribute,
+  computed,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 import { BsBreakpoint, BsTheme, themeClass } from 'bootstrap-ng/util';
 
 /**
@@ -61,7 +69,8 @@ export class BsListGroup {
   },
 })
 export class BsListGroupItem {
-  private readonly tag = (inject(ElementRef).nativeElement as HTMLElement).tagName;
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly tag = this.element.tagName;
   protected readonly isButton = this.tag === 'BUTTON';
   protected readonly isAction = this.isButton || this.tag === 'A';
 
@@ -73,6 +82,25 @@ export class BsListGroupItem {
   readonly theme = input<BsTheme | null>(null);
 
   protected readonly themeClass = computed(() => themeClass(this.theme()));
+
+  constructor() {
+    if (this.tag !== 'A') {
+      return;
+    }
+    // CSS only stops pointer clicks on a disabled link. Clicks from the keyboard, a
+    // screen reader or code still reach it, so stop them from navigating or reaching
+    // `(click)` and `routerLink`. A capture listener on the link runs before those.
+    const onClick = (event: Event) => {
+      if (this.disabled()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    this.element.addEventListener('click', onClick, { capture: true });
+    inject(DestroyRef).onDestroy(() =>
+      this.element.removeEventListener('click', onClick, { capture: true }),
+    );
+  }
 }
 
 /** The list group directives, to add to `imports` together. */
