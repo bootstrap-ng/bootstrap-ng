@@ -527,6 +527,33 @@ describe('BsCalendar', () => {
     expect((await key('2027-06-02', 'a')).defaultPrevented).toBe(false);
   });
 
+  it('leaves arrow keys with Alt, Ctrl or Cmd to the browser', async () => {
+    const { fixture, host, button } = await setup();
+    const key = async (target: Element, modifier: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+        [modifier]: true,
+      });
+      target.dispatchEvent(event);
+      await fixture.whenStable();
+      return event;
+    };
+    button('2026-06-10').focus();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect((await key(button('2026-06-10'), modifier)).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(button('2026-06-10'));
+    }
+
+    host.querySelector<HTMLButtonElement>('button[data-vc="month"]')!.click();
+    await fixture.whenStable();
+    const june = host.querySelector<HTMLButtonElement>('[data-vc-months-month="5"]')!;
+    june.focus();
+    expect((await key(june, 'altKey')).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(june);
+  });
+
   it('previews a range while hovering its end', async () => {
     const { fixture, button, cell, component } = await setup();
     component.mode.set('range');

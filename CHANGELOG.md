@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Calendar and datepicker: arrow keys and other navigation keys with Alt, Ctrl or Cmd are left to the browser, so Alt+Left goes back again instead of moving the focused date.
+
 ## 6.0.0-alpha.12 - 2026-12-01
 
 - Tooltip and popover: hide when their trigger is hidden while open, such as an item of a menu that closes, instead of moving to the top left corner of the page.

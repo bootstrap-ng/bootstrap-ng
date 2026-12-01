@@ -911,6 +911,9 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
   }
 
   protected onKeydown(event: KeyboardEvent, iso: string): void {
+    if (hasShortcutModifier(event)) {
+      return;
+    }
     const weekday = (requireDate(iso).getDay() - this.firstWeekday() + 7) % 7;
     let next: string;
     let step: (candidate: string) => string;
@@ -1037,6 +1040,9 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
 
   /** Moves focus among the months or years, which form a grid like the days. */
   protected onPickerKeydown(event: KeyboardEvent, value: number): void {
+    if (hasShortcutModifier(event)) {
+      return;
+    }
     const months = this.picker() === 'months';
     const columns = months ? MONTH_COLUMNS : this.yearColumns();
     const page = months ? 12 : YEARS_PER_PAGE;
@@ -1211,4 +1217,12 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
   private isRtl(): boolean {
     return getComputedStyle(this.element).direction === 'rtl';
   }
+}
+
+/**
+ * Whether Alt, Ctrl or Cmd is held, so the key is a shortcut, such as Alt+Left for Back,
+ * that belongs to the browser. Shift is kept: Shift+PageUp moves by a year.
+ */
+function hasShortcutModifier(event: KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey;
 }
