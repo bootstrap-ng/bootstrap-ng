@@ -18,10 +18,14 @@ import { RangeThemesExample } from './examples/themes';
 import themesHtml from './examples/themes.html' with { loader: 'text' };
 import { RangeTicksExample } from './examples/ticks';
 import ticksHtml from './examples/ticks.html' with { loader: 'text' };
+import { RangeDualExample } from './examples/dual';
+import dualHtml from './examples/dual.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import dualTs from './examples/dual.ts' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Range',
-  lead: 'Range inputs with a filled track, a value bubble and tick marks.',
+  lead: 'Range inputs with a filled track, a value bubble and tick marks, and a dual range with two thumbs.',
   bootstrapDocs: 'https://getbootstrap.com/docs/6.0/forms/range/',
   sections: [
     {
@@ -80,6 +84,15 @@ const PAGE: DocsPageData = {
         'Link a <code>&lt;datalist&gt;</code> with the input’s <code>list</code> attribute to render a tick for each option at its value. An option’s <code>label</code> is shown beneath its tick.',
       example: RangeTicksExample,
       html: ticksHtml,
+    },
+    {
+      id: 'dual-range',
+      title: 'Dual range',
+      description:
+        'A <code>bsDualRange</code> has two thumbs for picking a range, such as a price band, and fills the track between them. Its value is a <code>[start, end]</code> pair: bind it with <code>[formControl]</code>, <code>[(ngModel)]</code>, <code>[formField]</code> or <code>[(value)]</code>. Set <code>minGap</code> to keep the thumbs apart so they never cross. Each thumb is a native range input with the usual keys, and a click on the track moves the nearest thumb. Label the group with <code>aria-labelledby</code> or <code>aria-label</code>, and the thumbs with <code>startLabel</code> and <code>endLabel</code>. <code>bubble</code>, <code>formatter</code>, <code>theme</code> and <code>disabled</code> work as on <code>bsRange</code>.',
+      example: RangeDualExample,
+      html: dualHtml,
+      ts: dualTs,
     },
   ],
   api: [
@@ -145,6 +158,80 @@ const PAGE: DocsPageData = {
           name: 'update()',
           type: 'void',
           description: 'Syncs the wrapper after you set the input’s value directly on the element.',
+        },
+      ],
+    },
+    {
+      name: 'BsDualRange',
+      selector: 'div[bsDualRange]',
+      exportAs: 'bsDualRange',
+      inputs: [
+        {
+          name: 'value',
+          type: 'BsDualRangeValue',
+          default: '[0, 100]',
+          description: 'The <code>[start, end]</code> range. Supports <code>[(value)]</code>.',
+        },
+        { name: 'min', type: 'number', default: '0', description: 'Lowest value.' },
+        { name: 'max', type: 'number', default: '100', description: 'Highest value.' },
+        { name: 'step', type: 'number', default: '1', description: 'Step between values.' },
+        {
+          name: 'minGap',
+          type: 'number',
+          default: '0',
+          description:
+            'Smallest distance between the start and the end, so the thumbs never cross.',
+        },
+        {
+          name: 'bubble',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows a bubble with the value above each thumb.',
+        },
+        {
+          name: 'formatter',
+          type: '(value: number) => string',
+          default: 'String',
+          description: 'Formats the values in the bubbles and for screen readers.',
+        },
+        {
+          name: 'theme',
+          type: 'BsTheme | null',
+          default: 'null',
+          description: 'Theme color of the filled track and thumbs. Primary when not set.',
+        },
+        {
+          name: 'startLabel',
+          type: 'string',
+          default: "'Minimum'",
+          description: 'Accessible name of the start thumb.',
+        },
+        {
+          name: 'endLabel',
+          type: 'string',
+          default: "'Maximum'",
+          description: 'Accessible name of the end thumb.',
+        },
+        {
+          name: 'disabled',
+          type: 'boolean',
+          default: 'false',
+          description: 'Disables both thumbs. Forms set it through <code>disable()</code>.',
+        },
+      ],
+      outputs: [
+        {
+          name: 'valueChange',
+          type: 'BsDualRangeValue',
+          description: 'Emits the range when the user changes it.',
+        },
+      ],
+      methods: [
+        {
+          name: 'range',
+          type: 'Signal<BsDualRangeValue>',
+          description:
+            'The value kept within <code>min</code> and <code>max</code> and <code>minGap</code> apart.',
         },
       ],
     },

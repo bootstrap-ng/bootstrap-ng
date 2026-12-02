@@ -9,3 +9,4 @@ export * from './input-group';
 export * from './floating';
 export * from './form-adorn';
 export * from './value-control';
+export * from './dual-range';

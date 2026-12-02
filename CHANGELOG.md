@@ -4,6 +4,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 ## Unreleased
 
+- Dual range: new `bsDualRange`, a range slider with two thumbs, a filled track between them and a `minGap` that keeps them from crossing.
 - List group: a disabled link item no longer navigates or runs its click handlers when activated from the keyboard, a screen reader or code.
 - Carousel: Alt, Ctrl, Cmd and Shift with the left and right arrow keys are left to the browser, so Alt+Left goes back again instead of changing the slide.
 - Calendar and datepicker: arrow keys and other navigation keys with Alt, Ctrl or Cmd are left to the browser, so Alt+Left goes back again instead of moving the focused date.
