@@ -1,6 +1,9 @@
 // Writes a StackBlitz project for each docs example, so its "Open in StackBlitz" button can post
 // it to https://stackblitz.com/run. Each project is a minimal Angular CLI app that installs
 // bootstrap-ng from npm (the `next` dist-tag) and renders the example as its root component.
+// To keep StackBlitz's install short, the projects load Bootstrap's CSS from jsDelivr (the
+// same <link> as the docs) instead of installing the bootstrap package, and add
+// @angular/router only for examples that use it.
 // The files land in projects/docs/public/stackblitz/<example selector>.json (ignored by git),
 // so run this before `ng build docs` or `ng serve docs`.
 // Usage: node scripts/stackblitz.mjs [--out projects/docs/public/stackblitz]
@@ -23,7 +26,16 @@ const versions = { ...pkg.dependencies, ...pkg.devDependencies };
 /** Pins a dependency to the version range the docs use. */
 const pick = (...names) => Object.fromEntries(names.map((name) => [name, versions[name]]));
 
-const packageJson = {
+/** The docs' Bootstrap stylesheet <link>, with its jsDelivr URL and SRI hash. */
+const bootstrapLink = readFileSync(join(SOURCE, 'index.html'), 'utf8').match(
+  /<link\s[^>]*bootstrap\.min\.css[^>]*>/,
+)?.[0];
+if (!bootstrapLink) {
+  throw new Error(`No Bootstrap stylesheet <link> in ${SOURCE}/index.html`);
+}
+
+/** The project's package.json, with @angular/router only when the example uses it. */
+const packageJson = (router) => ({
   name: 'bootstrap-ng-example',
   version: '0.0.0',
   private: true,
@@ -35,16 +47,15 @@ const packageJson = {
       '@angular/core',
       '@angular/forms',
       '@angular/platform-browser',
-      '@angular/router',
+      ...(router ? ['@angular/router'] : []),
       '@floating-ui/dom',
-      'bootstrap',
       'rxjs',
       'tslib',
     ),
     'bootstrap-ng': 'next',
   },
   devDependencies: pick('@angular/build', '@angular/cli', '@angular/compiler-cli', 'typescript'),
-};
+});
 
 const angularJson = {
   $schema: './node_modules/@angular/cli/lib/config/schema.json',
@@ -63,7 +74,6 @@ const angularJson = {
             browser: 'src/main.ts',
             tsConfig: 'tsconfig.json',
             assets: [{ glob: '**/*', input: 'public' }],
-            styles: ['node_modules/bootstrap/dist/css/bootstrap.min.css'],
           },
           configurations: {
             development: { optimization: false, extractLicenses: false, sourceMap: true },
@@ -168,8 +178,9 @@ function writeProject(path, selector, className) {
   const sources = sourceFiles(path);
   const module = basename(path, '.ts');
   const template = [...sources.keys()].find((name) => name.endsWith('.html'));
+  const router = [...sources.values()].some((source) => source.includes("from '@angular/router'"));
   const files = {
-    'package.json': json(packageJson),
+    'package.json': json(packageJson(router)),
     'angular.json': json(angularJson),
     'tsconfig.json': json(tsconfigJson),
     'src/index.html': `<!doctype html>
@@ -178,17 +189,26 @@ function writeProject(path, selector, className) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>bootstrap-ng example</title>
+    ${bootstrapLink.replace(/\s+/g, ' ')}
   </head>
   <body class="p-7">
     <${selector}></${selector}>
   </body>
 </html>
 `,
-    'src/main.ts': `import { bootstrapApplication } from '@angular/platform-browser';
+    'src/main.ts': router
+      ? `import { bootstrapApplication } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ${className} } from './app/${module}';
 
 bootstrapApplication(${className}, { providers: [provideRouter([])] }).catch((err: unknown) => {
+  console.error(err);
+});
+`
+      : `import { bootstrapApplication } from '@angular/platform-browser';
+import { ${className} } from './app/${module}';
+
+bootstrapApplication(${className}).catch((err: unknown) => {
   console.error(err);
 });
 `,
