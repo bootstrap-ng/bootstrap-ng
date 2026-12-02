@@ -23,6 +23,7 @@ import { BsFileDropzone } from 'bootstrap-ng/file-dropzone';
 import {
   BsCheck,
   BsControl,
+  BsDualRange,
   BsFormAdorn,
   BsFormAdornIcon,
   BsFormAdornText,
@@ -78,6 +79,7 @@ export const BS_FORMS = [
   BsSwitchInput,
   BsRange,
   BsRangeInput,
+  BsDualRange,
   BsInputGroup,
   BsInputGroupText,
   BsFormFloating,

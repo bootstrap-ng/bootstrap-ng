@@ -160,7 +160,11 @@ export class App {
       path: '/forms/password-strength',
       inputs: 'messages, aria-label',
     },
-    { name: 'Range', path: '/forms/range', inputs: 'formatter' },
+    {
+      name: 'Range',
+      path: '/forms/range',
+      inputs: 'formatter, and startLabel and endLabel on bsDualRange',
+    },
     { name: 'Rating', path: '/forms/rating', inputs: 'valueText' },
     { name: 'Typeahead', path: '/forms/typeahead', inputs: 'listLabel, resultsText' },
   ];
