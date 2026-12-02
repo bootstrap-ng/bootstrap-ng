@@ -453,7 +453,21 @@ test('examples open in StackBlitz', async ({ page }) => {
   expect(fields.get('project[template]')).toBe('node');
   expect(fields.get('project[files][src/app/dismissible.ts]')).toContain('AlertDismissibleExample');
   expect(fields.get('project[files][src/app/dismissible.html]')).toContain('bsAlert');
-  expect(fields.get('project[files][package.json]')).toContain('"bootstrap-ng": "next"');
+  const packageJson = fields.get('project[files][package.json]');
+  expect(packageJson).toContain('"bootstrap-ng": "next"');
+  expect(packageJson).not.toContain('"bootstrap":');
+  expect(packageJson).not.toContain('@angular/router');
+  expect(fields.get('project[files][src/index.html]')).toContain(
+    'https://cdn.jsdelivr.net/npm/bootstrap@',
+  );
+  expect(fields.get('project[files][src/main.ts]')).not.toContain('provideRouter');
+});
+
+test('examples that use the router install it in StackBlitz', async ({ page }) => {
+  await page.goto('components/breadcrumb/');
+  const fields = await openInStackBlitz(page, 'router');
+  expect(fields.get('project[files][package.json]')).toContain('@angular/router');
+  expect(fields.get('project[files][src/main.ts]')).toContain('provideRouter([])');
 });
 
 test('examples with helper components open the example in StackBlitz', async ({ page }) => {
