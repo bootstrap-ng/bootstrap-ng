@@ -2,7 +2,7 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.13 - 2026-12-02
 
 - Dual range: new `bsDualRange`, a range slider with two thumbs, a filled track between them and a `minGap` that keeps them from crossing.
 - List group: a disabled link item no longer navigates or runs its click handlers when activated from the keyboard, a screen reader or code.
