@@ -28,7 +28,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Works out whether a pull request touches anything outside the docs app, so docs-only pull
+  # requests skip the library unit tests and the Angular 21.2 job (skipped jobs report as skipped,
+  # not pending). Pushes to main always run everything. On pull requests the filter reads the
+  # changed files from the GitHub API, so it needs no checkout.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      library: ${{ github.event_name != 'pull_request' || steps.filter.outputs.library == 'true' }}
+    steps:
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            library:
+              - '**'
+              - '!projects/docs/**'
+
   build:
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +64,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run format:check
       - run: npm run lint
-      - run: npm run test:coverage
+      - if: ${{ needs.changes.outputs.library == 'true' }}
+        run: npm run test:coverage
       - run: npm run build
       - run: npm run e2e
       - if: ${{ !cancelled() }}
@@ -59,6 +82,8 @@ jobs:
   # workspace's Angular) inside an Angular 21.2 app, which runs the 21.2 linker on every entry point.
   angular-21:
     name: Angular 21.2
+    needs: changes
+    if: ${{ needs.changes.outputs.library == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
