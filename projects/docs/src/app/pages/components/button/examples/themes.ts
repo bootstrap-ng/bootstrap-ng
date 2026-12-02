@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { BsButton, BsTheme } from 'bootstrap-ng';
+import { BsButton } from 'bootstrap-ng';
 
 @Component({
   selector: 'docs-button-themes-example',
@@ -7,15 +7,4 @@ import { BsButton, BsTheme } from 'bootstrap-ng';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './themes.html',
 })
-export class ButtonThemesExample {
-  protected readonly themes: BsTheme[] = [
-    'primary',
-    'accent',
-    'success',
-    'danger',
-    'warning',
-    'info',
-    'inverse',
-    'secondary',
-  ];
-}
+export class ButtonThemesExample {}

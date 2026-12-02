@@ -1,5 +1,10 @@
 <div class="d-flex flex-wrap gap-2">
-  @for (theme of themes; track theme) {
-    <button type="button" bsButton [theme]="theme">{{ theme }}</button>
-  }
+  <button type="button" bsButton theme="primary">Primary</button>
+  <button type="button" bsButton theme="accent">Accent</button>
+  <button type="button" bsButton theme="success">Success</button>
+  <button type="button" bsButton theme="danger">Danger</button>
+  <button type="button" bsButton theme="warning">Warning</button>
+  <button type="button" bsButton theme="info">Info</button>
+  <button type="button" bsButton theme="inverse">Inverse</button>
+  <button type="button" bsButton theme="secondary">Secondary</button>
 </div>

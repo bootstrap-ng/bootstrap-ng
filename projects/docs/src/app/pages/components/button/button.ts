@@ -4,8 +4,6 @@ import { ButtonVariantsExample } from './examples/variants';
 import variantsHtml from './examples/variants.html' with { loader: 'text' };
 import { ButtonThemesExample } from './examples/themes';
 import themesHtml from './examples/themes.html' with { loader: 'text' };
-// @ts-expect-error The text loader returns the file's source, not the module.
-import themesTs from './examples/themes.ts' with { loader: 'text' };
 import { ButtonSizesExample } from './examples/sizes';
 import sizesHtml from './examples/sizes.html' with { loader: 'text' };
 import { ButtonStyledExample } from './examples/styled';
@@ -30,7 +28,6 @@ const PAGE: DocsPageData = {
       description: 'Combine any variant with a <code>theme</code>.',
       example: ButtonThemesExample,
       html: themesHtml,
-      ts: themesTs,
     },
     {
       id: 'sizes',
