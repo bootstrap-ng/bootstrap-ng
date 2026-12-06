@@ -71,7 +71,8 @@ export class DocsStackBlitzButton {
       'project[template]': 'node',
     };
     for (const [path, content] of Object.entries(project.files)) {
-      fields[`project[files][${path}]`] = content;
+      fields[`project[files][${path}]`] =
+        path === 'src/index.html' ? this.withColorMode(content) : content;
     }
     for (const [name, value] of Object.entries(fields)) {
       const field = this.document.createElement('input');
@@ -83,5 +84,21 @@ export class DocsStackBlitzButton {
     this.document.body.append(form);
     form.submit();
     form.remove();
+  }
+
+  /** Puts the color mode the reader sees on the project's `<html>`, so it opens the same way. */
+  private withColorMode(html: string): string {
+    return html.replace(/<html\b([^>]*)>/, `<html$1 data-bs-theme="${this.colorMode()}">`);
+  }
+
+  /** The docs' effective color mode, with `auto` or no mode resolved from the system setting. */
+  private colorMode(): 'light' | 'dark' {
+    const mode = this.document.documentElement.getAttribute('data-bs-theme');
+    if (mode === 'light' || mode === 'dark') {
+      return mode;
+    }
+    return this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
   }
 }
