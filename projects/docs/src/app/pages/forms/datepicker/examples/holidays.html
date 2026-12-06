@@ -1,0 +1,12 @@
+<label bsFormLabel for="datepickerHolidays">Delivery date</label>
+<input
+  type="text"
+  bsFormControl
+  bsDatepicker
+  id="datepickerHolidays"
+  autocomplete="off"
+  locale="en-US"
+  placeholder="Choose a date…"
+  [dateClass]="holidayClass"
+  [dateDescription]="holidayName"
+  [(value)]="delivery" />

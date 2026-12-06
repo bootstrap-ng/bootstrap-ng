@@ -1,11 +1,13 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   BsDateSelectionMode,
   BsDateValue,
   parseIsoDate,
   provideBsCalendarConfig,
+  toIsoDate,
 } from 'bootstrap-ng/calendar';
 import { BsFormControl, BsFormControlSize } from 'bootstrap-ng/forms';
 import {
@@ -15,6 +17,7 @@ import {
   BsDatepicker,
   BsDateTextInvalid,
   BsDatepickerDisplay,
+  BsDatepickerToggle,
   provideBsDatepickerConfig,
 } from './datepicker';
 
@@ -857,5 +860,341 @@ describe('BsDatepicker typed text', () => {
     expect(picker.textError()).toBeNull();
     expect(component.date.value).toBeNull();
     expect(component.date.valid).toBe(true);
+  });
+});
+
+describe('BsDatepicker Bootstrap 6 options', () => {
+  @Component({
+    imports: [BsDatepicker, BsDatepickerDisplay, BsDatepickerToggle],
+    template: `
+      <label for="typed">Date</label>
+      <input
+        id="typed"
+        type="text"
+        bsDatepicker
+        #typed="bsDatepicker"
+        locale="en-US"
+        [openOnFocus]="openOnFocus()"
+        [todayButton]="true"
+        [clearButton]="true"
+        [monthsCount]="2"
+        [colorMode]="colorMode()"
+        [dateClass]="holidayClass"
+        [(value)]="date"
+        (selectionChange)="changes.push($event)"
+        (shown)="events.push('shown')"
+        (hidden)="events.push('hidden')" />
+      <button type="button" id="toggle" [bsDatepickerToggle]="typed" aria-label="Choose date">
+        Calendar
+      </button>
+      <button
+        type="button"
+        id="range"
+        bsDatepicker
+        locale="en-US"
+        selectionMode="range"
+        [dateFormat]="{ month: '2-digit', day: '2-digit', year: 'numeric' }"
+        [footer]="presets"
+        [(value)]="stay">
+        <span bsDatepickerDisplay endPlaceholder="MM/DD/YYYY">Select dates</span>
+      </button>
+      <ng-template #presets let-select="select">
+        <button type="button" id="preset" (click)="select(['2026-06-01', '2026-06-07'])">
+          First week
+        </button>
+      </ng-template>
+      <button type="button" id="outside">Outside</button>
+    `,
+  })
+  class Host {
+    readonly openOnFocus = signal(false);
+    readonly colorMode = signal<'light' | 'dark' | 'auto' | null>(null);
+    readonly date = signal<BsDateValue>('2026-06-10');
+    readonly stay = signal<BsDateValue>([]);
+    readonly changes: BsDateValue[] = [];
+    readonly events: string[] = [];
+    readonly holidayClass = (iso: string) => (iso === '2026-06-15' ? 'fg-danger' : null);
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    document.body.append(root);
+    const input = root.querySelector<HTMLInputElement>('#typed')!;
+    const toggle = root.querySelector<HTMLButtonElement>('#toggle')!;
+    const range = root.querySelector<HTMLButtonElement>('#range')!;
+    const popup = () => root.querySelector<HTMLElement>('[data-vc="calendar"]');
+    const day = (iso: string) =>
+      popup()!.querySelector<HTMLButtonElement>(`[data-vc-date-btn][data-iso="${iso}"]`)!;
+    const button = (text: string) =>
+      [...popup()!.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent.trim() === text,
+      )!;
+    return {
+      fixture,
+      root,
+      input,
+      toggle,
+      range,
+      popup,
+      day,
+      button,
+      component: fixture.componentInstance,
+    };
+  }
+
+  afterEach(() => {
+    document.body.querySelectorAll('[ng-version]').forEach((el) => el.remove());
+    vi.restoreAllMocks();
+  });
+
+  it('opens only from the toggle, Arrow Down or show() with openOnFocus="false"', async () => {
+    const { fixture, input, toggle, popup } = await setup();
+    input.focus();
+    input.click();
+    await fixture.whenStable();
+    expect(popup()).toBeNull();
+    expect(toggle.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await fixture.whenStable();
+    expect(popup()).not.toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(popup()!.id);
+  });
+
+  it('opens on focus by default', async () => {
+    const { fixture, input, popup, component } = await setup();
+    component.openOnFocus.set(true);
+    await fixture.whenStable();
+    input.focus();
+    await fixture.whenStable();
+    expect(popup()).not.toBeNull();
+  });
+
+  it('opens from the toggle, focuses the calendar and returns focus to the toggle', async () => {
+    const { fixture, toggle, popup, day, component } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(day('2026-06-10')));
+    day('2026-06-12').click();
+    await fixture.whenStable();
+    expect(component.date()).toBe('2026-06-12');
+    expect(popup()).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('closes from the toggle, a second click or Escape', async () => {
+    const { fixture, input, toggle, popup } = await setup();
+    toggle.focus();
+    toggle.click();
+    await fixture.whenStable();
+    expect(popup()).not.toBeNull();
+    // Focus moving between the input, its toggle and the popup keeps it open.
+    input.focus();
+    toggle.focus();
+    await fixture.whenStable();
+    expect(popup()).not.toBeNull();
+    toggle.click();
+    await fixture.whenStable();
+    expect(popup()).toBeNull();
+
+    toggle.click();
+    await fixture.whenStable();
+    toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(popup()).toBeNull();
+    // Escape while closed does nothing.
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    toggle.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it('closes when focus leaves the toggle', async () => {
+    const { fixture, root, toggle, popup } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    toggle.focus();
+    root.querySelector<HTMLButtonElement>('#outside')!.focus();
+    await fixture.whenStable();
+    expect(popup()).toBeNull();
+  });
+
+  it('disables the toggle with the datepicker', async () => {
+    TestBed.overrideTemplate(
+      Host,
+      `<input type="text" bsDatepicker #dp="bsDatepicker" disabled />
+       <button type="button" id="toggle" [bsDatepickerToggle]="dp" aria-label="Choose date"></button>`,
+    );
+    const { fixture, root, popup } = await setup();
+    const toggle = root.querySelector<HTMLButtonElement>('#toggle')!;
+    expect(toggle.disabled).toBe(true);
+    const datepicker = fixture.debugElement
+      .query(By.directive(BsDatepicker))
+      .injector.get(BsDatepicker);
+    datepicker.toggleFrom(toggle);
+    await fixture.whenStable();
+    expect(popup()).toBeNull();
+  });
+
+  it('selects today with the Today button, closes and emits selectionChange', async () => {
+    const { fixture, toggle, popup, button, component } = await setup();
+    const now = new Date();
+    const today = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+    toggle.click();
+    await fixture.whenStable();
+    button('Today').click();
+    await fixture.whenStable();
+    expect(component.date()).toBe(today);
+    expect(component.changes).toEqual([today]);
+    expect(popup()).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    toggle.click();
+    await fixture.whenStable();
+    button('Clear').click();
+    await fixture.whenStable();
+    expect(component.date()).toBeNull();
+    expect(component.changes).toEqual([today, null]);
+  });
+
+  it('doesn’t emit selectionChange for typed dates or changes from code', async () => {
+    const { fixture, input, component } = await setup();
+    input.value = '2026-07-01';
+    input.dispatchEvent(new Event('change'));
+    component.date.set('2026-07-02');
+    await fixture.whenStable();
+    expect(component.changes).toEqual([]);
+  });
+
+  it('selects dates from a footer template and closes', async () => {
+    const { fixture, root, range, popup, component } = await setup();
+    range.click();
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('#preset')!.click();
+    await fixture.whenStable();
+    expect(component.stay()).toEqual(['2026-06-01', '2026-06-07']);
+    expect(popup()).toBeNull();
+    expect(range.textContent.trim()).toBe('06/01/2026 – 06/07/2026');
+  });
+
+  it('shows the start date and the end placeholder while a range is picked', async () => {
+    const { fixture, range, day, component } = await setup();
+    component.stay.set(['2026-06-01', '2026-06-03']);
+    await fixture.whenStable();
+    range.click();
+    await fixture.whenStable();
+    const datepicker = fixture.debugElement.query(By.css('#range')).injector.get(BsDatepicker);
+    day('2026-06-10').click();
+    await fixture.whenStable();
+    expect(datepicker.rangeStart()).toBe('2026-06-10');
+    expect(range.textContent.trim()).toBe('06/10/2026 – MM/DD/YYYY');
+    expect(component.stay()).toEqual(['2026-06-01', '2026-06-03']);
+    // Closing keeps the previous range.
+    range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(datepicker.rangeStart()).toBeNull();
+    expect(range.textContent.trim()).toBe('06/01/2026 – 06/03/2026');
+  });
+
+  it('shows one month at a time on narrow screens', async () => {
+    const listeners: ((event: MediaQueryListEvent) => void)[] = [];
+    const media = {
+      matches: true,
+      addEventListener: (_: string, fn: (event: MediaQueryListEvent) => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    };
+    const matchMedia = vi
+      .spyOn(window, 'matchMedia')
+      .mockReturnValue(media as unknown as MediaQueryList);
+    const { fixture, toggle, popup } = await setup();
+    expect(matchMedia).toHaveBeenCalledWith('(width < 576px)');
+    toggle.click();
+    await fixture.whenStable();
+    expect(popup()!.querySelectorAll('[data-vc="column"]').length).toBe(1);
+    listeners.forEach((fn) => fn({ matches: false } as MediaQueryListEvent));
+    await fixture.whenStable();
+    expect(popup()!.querySelectorAll('[data-vc="column"]').length).toBe(2);
+    fixture.destroy();
+    expect(media.removeEventListener).toHaveBeenCalled();
+  });
+
+  it('emits shown and hidden', async () => {
+    const { fixture, toggle, component } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(component.events).toEqual(['shown']));
+    toggle.click();
+    await fixture.whenStable();
+    expect(component.events).toEqual(['shown', 'hidden']);
+  });
+
+  it('plays the closing transition before removing the popup', async () => {
+    const { fixture, toggle, popup, component } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    const first = popup()!;
+    first.style.transition = 'opacity 0.2s';
+    toggle.click();
+    await fixture.whenStable();
+    expect(popup()).toBe(first);
+    expect(first.hasAttribute('data-vc-calendar-hidden')).toBe(true);
+    expect(first.hasAttribute('data-vc-calendar-closing')).toBe(true);
+    expect(first.inert).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(component.events.at(-1)).toBe('hidden');
+  });
+
+  it('opens a new popup when reopened while closing', async () => {
+    const { fixture, toggle, popup, component } = await setup();
+    toggle.click();
+    await fixture.whenStable();
+    const first = popup()!;
+    first.style.transition = 'opacity 0.2s';
+    toggle.click();
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    const second = popup()!;
+    expect(second).not.toBe(first);
+    expect(first.isConnected).toBe(false);
+    expect(second.hasAttribute('data-vc-calendar-closing')).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    // The stale transition of the first popup leaves the new one open.
+    expect(popup()).toBe(second);
+    expect(component.events.filter((event) => event === 'hidden')).toEqual([]);
+    // Focus still returns to the toggle that reopened it.
+    second.querySelector<HTMLButtonElement>('[data-iso="2026-06-12"]')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('returns focus to the input when it opens the calendar after the toggle did', async () => {
+    const { fixture, input, toggle, day, component } = await setup();
+    component.openOnFocus.set(true);
+    toggle.click();
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    input.blur();
+    input.focus();
+    await fixture.whenStable();
+    day('2026-06-12').click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('passes colorMode and dateClass to the calendar', async () => {
+    const { fixture, toggle, popup, day, component } = await setup();
+    component.colorMode.set('auto');
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    expect(popup()!.style.colorScheme).toBe('light dark');
+    expect(day('2026-06-15').classList).toContain('fg-danger');
   });
 });

@@ -2,6 +2,20 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Calendar and datepicker: `todayButton` and `clearButton` show Today and Clear buttons below the dates, with labels in the calendar config.
+- Calendar and datepicker: `footer` takes an `ng-template` shown below the dates, whose `select` function selects dates, such as presets, and closes a datepicker.
+- Calendar: new `select()` method, which selects dates as if the user picked them.
+- Datepicker: new `bsDatepickerToggle` button that opens an input's calendar, and `openOnFocus` to stop the input opening it on focus and click.
+- Calendar and datepicker: in `range` mode, screen readers hear "Choose an end date." (`rangeEndLabel`) after the start date is picked.
+- Datepicker: `endPlaceholder` on `bsDatepickerDisplay` shows the start date and a hint while a range's end date is being picked, and the new `rangeStart` signal holds that start date.
+- Calendar and datepicker: `dateClass` and `dateDescription` add classes and a description, such as a holiday's name, to dates.
+- Datepicker: popups show one month at a time on screens narrower than 576px.
+- Datepicker: the popup plays Bootstrap's closing transition, and new `shown` and `hidden` outputs emit after the opening and closing transitions.
+- Datepicker: new `selectionChange` output, which emits only when the user changes the selection in the calendar.
+- Calendar and datepicker: `colorMode="auto"` makes the calendar follow the operating system's color mode.
+
 ## 6.0.0-alpha.13 - 2026-12-02
 
 - Dual range: new `bsDualRange`, a range slider with two thumbs, a filled track between them and a `minGap` that keeps them from crossing.

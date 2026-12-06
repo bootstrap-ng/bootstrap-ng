@@ -245,6 +245,76 @@ test('a datepicker reads typed dates and keeps text it rejects', async ({ page }
   await expect(input).not.toHaveAttribute('aria-invalid');
 });
 
+test('a datepicker opens from its calendar button, not on focus', async ({ page }) => {
+  await page.goto('forms/datepicker/');
+  const demo = example(page, 'calendar-button');
+  const input = demo.getByRole('combobox', { name: 'Departure date' });
+  const toggle = demo.getByRole('button', { name: 'Choose departure date' });
+  const calendar = page.getByRole('dialog', { name: 'Choose date' });
+  await input.click();
+  await expect(calendar).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(calendar.locator('[data-vc-date-btn]:focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(calendar).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});
+
+test('a datepicker selects today with its Today button', async ({ page }) => {
+  await page.goto('forms/datepicker/');
+  const input = example(page, 'today-and-clear').getByRole('combobox', {
+    name: 'Appointment date',
+  });
+  await input.click();
+  const calendar = page.getByRole('dialog', { name: 'Choose date' });
+  await calendar.getByRole('button', { name: 'Today' }).click();
+  await expect(calendar).toHaveCount(0);
+  await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(input).toBeFocused();
+  await input.click();
+  await calendar.getByRole('button', { name: 'Clear' }).click();
+  await expect(input).toHaveValue('');
+});
+
+test('a range datepicker shows presets and an end date hint', async ({ page }) => {
+  await page.goto('forms/datepicker/');
+  const demo = example(page, 'date-presets');
+  const trigger = demo.getByRole('button', { name: /Report dates/ });
+  await demo.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(trigger).toHaveText(/^\s*(\d{2}\/\d{2}\/\d{4}) – \1\s*$/);
+  const today = (await trigger.textContent())?.trim().split(' – ')[0] ?? '';
+  await trigger.click();
+  const calendar = page.getByRole('dialog', { name: 'Choose date' });
+  await expect(calendar.locator('[data-vc-date-btn]:focus')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(trigger).toContainText(`${today} – MM/DD/YYYY`);
+  await expect(calendar.getByRole('status')).toHaveText('Choose an end date.');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toHaveText(`${today} – ${today}`);
+});
+
+test('a datepicker footer selects dates and closes', async ({ page }) => {
+  await page.goto('forms/datepicker/');
+  const input = example(page, 'custom-footer').getByRole('combobox', { name: 'Stay' });
+  await input.click();
+  await page
+    .getByRole('dialog', { name: 'Choose date' })
+    .getByRole('button', { name: '3 nights' })
+    .click();
+  await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/);
+});
+
+test('a datepicker marks holidays', async ({ page }) => {
+  await page.goto('forms/datepicker/');
+  await example(page, 'holidays').getByRole('combobox', { name: 'Delivery date' }).click();
+  const christmas = page
+    .getByRole('dialog', { name: 'Choose date' })
+    .getByRole('button', { name: 'Friday, December 25, 2026, Christmas Day' });
+  await expect(christmas).toHaveClass(/fg-danger/);
+  await expect(christmas).toHaveAttribute('title', 'Christmas Day');
+});
+
 test('a menu opens with the keyboard and moves focus between items', async ({ page }) => {
   await page.goto('components/menu/');
   const demo = example(page, 'basic');

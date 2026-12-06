@@ -135,7 +135,7 @@ export const appConfig: ApplicationConfig = {
       fn: 'provideBsCalendarConfig',
       path: '/forms/datepicker',
       inputs:
-        'firstWeekday, monthsCount, locale, prevLabel, nextLabel, hideOutsideDays, weekNumbers, weekNumbering, weekLabel, monthSelection, yearSelection, monthSelectionLabel, yearSelectionLabel, prevYearsLabel, nextYearsLabel, wareki',
+        'firstWeekday, monthsCount, locale, prevLabel, nextLabel, hideOutsideDays, weekNumbers, weekNumbering, weekLabel, monthSelection, yearSelection, monthSelectionLabel, yearSelectionLabel, prevYearsLabel, nextYearsLabel, wareki, todayButton, clearButton, todayLabel, clearLabel, rangeEndLabel',
     },
     {
       fn: 'provideBsChipInputConfig',
@@ -147,7 +147,7 @@ export const appConfig: ApplicationConfig = {
       fn: 'provideBsDatepickerConfig',
       path: '/forms/datepicker',
       inputs:
-        'firstWeekday, monthsCount, weekNumbers, weekNumbering, wareki, locale, dateFormat, dateParser, invalidBehavior, placement, calendarLabel, size',
+        'firstWeekday, monthsCount, weekNumbers, weekNumbering, wareki, locale, dateFormat, dateParser, invalidBehavior, placement, calendarLabel, size, openOnFocus, todayButton, clearButton',
     },
     {
       fn: 'provideBsFileDropzoneConfig',
