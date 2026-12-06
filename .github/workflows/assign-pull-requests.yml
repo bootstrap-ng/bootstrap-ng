@@ -1,0 +1,30 @@
+---
+name: Assign pull requests
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  assign:
+    # Skip pull requests that already have an assignee, and Dependabot's, which it assigns
+    # itself (see .github/dependabot.yml). A skipped job uses no Actions minutes.
+    if: >-
+      github.event.pull_request.assignees[0] == null &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.addAssignees({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              assignees: ["coliff"],
+            })
