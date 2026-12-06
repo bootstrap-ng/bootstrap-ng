@@ -4,7 +4,10 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const vitest = require('@vitest/eslint-plugin');
-const playwright = require('eslint-plugin-playwright');
+// The CommonJS entry exports the plugin itself, but its types only declare a default export.
+const playwright = /** @type {import('eslint-plugin-playwright').default} */ (
+  require('eslint-plugin-playwright')
+);
 const css = require('@eslint/css').default;
 
 /**
