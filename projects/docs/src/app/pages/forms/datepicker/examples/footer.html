@@ -1,0 +1,25 @@
+<label bsFormLabel for="datepickerFooter">Stay</label>
+<input
+  type="text"
+  bsFormControl
+  bsDatepicker
+  id="datepickerFooter"
+  autocomplete="off"
+  selectionMode="range"
+  placeholder="Select start and end dates…"
+  [footer]="nights"
+  [(value)]="stay" />
+<ng-template #nights let-select="select">
+  <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Stay length">
+    @for (length of lengths; track length) {
+      <button
+        type="button"
+        bsButton="outline"
+        theme="secondary"
+        size="sm"
+        (click)="select(fromToday(length))">
+        {{ length }} nights
+      </button>
+    }
+  </div>
+</ng-template>

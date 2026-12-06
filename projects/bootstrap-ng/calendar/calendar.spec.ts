@@ -1136,3 +1136,235 @@ describe('BsCalendar', () => {
     });
   });
 });
+
+describe('BsCalendar actions, footer and date decorations', () => {
+  @Component({
+    imports: [BsCalendar],
+    template: `
+      <div
+        bsCalendar
+        locale="en-US"
+        [selectionMode]="mode()"
+        [todayButton]="today()"
+        [clearButton]="clear()"
+        [dateClass]="holidayClass"
+        [dateDescription]="holidayName"
+        [footer]="withFooter() ? presets : null"
+        [min]="min()"
+        [colorMode]="colorMode()"
+        [(value)]="value"
+        (selectionComplete)="completed.push($event)"></div>
+      <ng-template #presets let-value let-select="select">
+        <button type="button" id="preset" (click)="select(['2026-06-01', '2026-06-07'])">
+          First week
+        </button>
+        <span id="footer-value">{{ value }}</span>
+      </ng-template>
+    `,
+  })
+  class Host {
+    readonly mode = signal<BsDateSelectionMode>('single');
+    readonly today = signal(true);
+    readonly clear = signal(true);
+    readonly withFooter = signal(false);
+    readonly min = signal<string | null>(null);
+    readonly colorMode = signal<'light' | 'dark' | 'auto' | null>(null);
+    readonly value = signal<BsDateValue>('2026-06-10');
+    readonly completed: BsDateValue[] = [];
+    readonly holidayClass = (iso: string) => (iso === '2026-06-15' ? 'fg-danger' : null);
+    readonly holidayName = (iso: string) => (iso === '2026-06-15' ? 'Founders Day' : null);
+  }
+
+  const now = new Date();
+  const today = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = (text: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent.trim() === text,
+      );
+    return { fixture, root, button, component: fixture.componentInstance };
+  }
+
+  it('selects today with the Today button', async () => {
+    const { fixture, root, button, component } = await setup();
+    const row = button('Today')!.parentElement!;
+    expect(row.className).toContain('grid-cols-2');
+    expect(button('Today')!.className).toBe('btn-solid theme-secondary btn-sm');
+    button('Today')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toBe(today);
+    expect(component.completed).toEqual([today]);
+    expect(
+      root.querySelector(`[data-vc-date="${today}"]`)!.hasAttribute('data-vc-date-selected'),
+    ).toBe(true);
+  });
+
+  it('selects today as a one-day range, or adds it to multiple dates', async () => {
+    const { fixture, button, component } = await setup();
+    component.mode.set('range');
+    component.value.set([]);
+    await fixture.whenStable();
+    button('Today')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toEqual([today, today]);
+
+    component.mode.set('multiple');
+    component.value.set(['0001-01-02']);
+    await fixture.whenStable();
+    button('Today')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toEqual(['0001-01-02', today]);
+  });
+
+  it('disables the Today button when today can’t be selected', async () => {
+    const { fixture, button, component } = await setup();
+    component.min.set('9999-01-01');
+    await fixture.whenStable();
+    expect(button('Today')!.disabled).toBe(true);
+  });
+
+  it('clears the selection with the Clear button', async () => {
+    const { fixture, button, component } = await setup();
+    button('Clear')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toBeNull();
+    expect(component.completed).toEqual([null]);
+
+    component.mode.set('range');
+    component.value.set(['2026-06-01', '2026-06-03']);
+    await fixture.whenStable();
+    button('Clear')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toEqual([]);
+  });
+
+  it('shows one button full width, or none', async () => {
+    const { fixture, button, component } = await setup();
+    component.clear.set(false);
+    await fixture.whenStable();
+    expect(button('Clear')).toBeUndefined();
+    expect(button('Today')!.parentElement!.className).not.toContain('grid-cols-2');
+    component.today.set(false);
+    await fixture.whenStable();
+    expect(button('Today')).toBeUndefined();
+  });
+
+  it('renders a footer template that can select dates', async () => {
+    const { fixture, root, component } = await setup();
+    component.mode.set('range');
+    component.value.set([]);
+    component.withFooter.set(true);
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('#preset')!.click();
+    await fixture.whenStable();
+    expect(component.value()).toEqual(['2026-06-01', '2026-06-07']);
+    expect(component.completed).toEqual([['2026-06-01', '2026-06-07']]);
+    expect(root.querySelector('#footer-value')!.textContent).toBe('2026-06-01,2026-06-07');
+    expect(
+      root.querySelector('[data-vc-date="2026-06-04"]')!.getAttribute('data-vc-date-selected'),
+    ).toBe('middle');
+  });
+
+  it('keeps selected dates to the selection mode', async () => {
+    const { fixture, component } = await setup();
+    const calendar = fixture.debugElement.query(By.directive(BsCalendar))
+      .componentInstance as BsCalendar;
+    calendar.select(['2026-06-12', '2026-06-11']);
+    expect(component.value()).toBe('2026-06-11');
+    component.mode.set('range');
+    await fixture.whenStable();
+    calendar.select(['2026-06-12', '2026-06-11', '2026-06-20']);
+    expect(component.value()).toEqual(['2026-06-11', '2026-06-20']);
+    calendar.select('2026-06-12');
+    expect(component.value()).toEqual(['2026-06-12', '2026-06-12']);
+    component.mode.set('multiple');
+    await fixture.whenStable();
+    calendar.select(['2026-06-12', '2026-06-11', '2026-06-12']);
+    expect(component.value()).toEqual(['2026-06-11', '2026-06-12']);
+  });
+
+  it('adds classes and descriptions to dates', async () => {
+    const { root } = await setup();
+    const holiday = root.querySelector<HTMLButtonElement>('[data-iso="2026-06-15"]')!;
+    expect(holiday.classList).toContain('fg-danger');
+    expect(holiday.getAttribute('aria-label')).toBe('Monday, June 15, 2026, Founders Day');
+    expect(holiday.title).toBe('Founders Day');
+    const other = root.querySelector<HTMLButtonElement>('[data-iso="2026-06-16"]')!;
+    expect(other.className).toBe('');
+    expect(other.hasAttribute('title')).toBe(false);
+    expect(other.getAttribute('aria-label')).toBe('Tuesday, June 16, 2026');
+  });
+
+  it('announces that a range needs its end date', async () => {
+    const { fixture, root, component } = await setup();
+    expect(root.querySelector('[role="status"]')).toBeNull();
+    component.mode.set('range');
+    component.value.set([]);
+    await fixture.whenStable();
+    const status = root.querySelector('[role="status"]')!;
+    expect(status.textContent.trim()).toBe('');
+    root.querySelector<HTMLButtonElement>('[data-iso="2026-06-10"]')!.click();
+    await fixture.whenStable();
+    expect(status.textContent.trim()).toBe('Choose an end date.');
+    root.querySelector<HTMLButtonElement>('[data-iso="2026-06-12"]')!.click();
+    await fixture.whenStable();
+    expect(status.textContent.trim()).toBe('');
+  });
+
+  it('follows the operating system with colorMode="auto"', async () => {
+    const { fixture, root, component } = await setup();
+    const host = root.querySelector<HTMLElement>('[data-vc="calendar"]')!;
+    expect(host.style.colorScheme).toBe('inherit');
+    component.colorMode.set('auto');
+    await fixture.whenStable();
+    expect(host.hasAttribute('data-bs-theme')).toBe(false);
+    expect(host.style.colorScheme).toBe('light dark');
+    component.colorMode.set('dark');
+    await fixture.whenStable();
+    expect(host.getAttribute('data-bs-theme')).toBe('dark');
+    expect(host.style.colorScheme).toBe('');
+  });
+
+  it('ignores actions while disabled', async () => {
+    const fixture = TestBed.createComponent(BsCalendar);
+    fixture.componentRef.setInput('disabled', true);
+    fixture.componentRef.setInput('todayButton', true);
+    fixture.componentRef.setInput('clearButton', true);
+    await fixture.whenStable();
+    const buttons = fixture.nativeElement.querySelectorAll(
+      'button.btn-sm',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect([...buttons].every((b) => b.disabled)).toBe(true);
+    fixture.componentInstance.select('2026-06-01');
+    expect(fixture.componentInstance.value()).toBeNull();
+  });
+
+  it('takes button labels from the config', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideBsCalendarConfig({
+          todayButton: true,
+          clearButton: true,
+          todayLabel: 'Heute',
+          clearLabel: 'Löschen',
+          rangeEndLabel: 'Enddatum wählen.',
+        }),
+      ],
+    });
+    const fixture = TestBed.createComponent(BsCalendar);
+    fixture.componentRef.setInput('selectionMode', 'range');
+    fixture.componentRef.setInput('value', ['2026-06-10']);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect([...root.querySelectorAll('button.btn-sm')].map((b) => b.textContent.trim())).toEqual([
+      'Heute',
+      'Löschen',
+    ]);
+    expect(root.querySelector('[role="status"]')!.textContent.trim()).toBe('Enddatum wählen.');
+  });
+});

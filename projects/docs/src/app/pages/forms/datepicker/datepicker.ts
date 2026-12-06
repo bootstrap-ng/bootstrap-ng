@@ -8,6 +8,22 @@ import { DatepickerFieldExample } from './examples/field';
 import fieldHtml from './examples/field.html' with { loader: 'text' };
 import { DatepickerIconExample } from './examples/icon';
 import iconHtml from './examples/icon.html' with { loader: 'text' };
+import { DatepickerActionsExample } from './examples/actions';
+import actionsHtml from './examples/actions.html' with { loader: 'text' };
+import { DatepickerFooterExample } from './examples/footer';
+import footerHtml from './examples/footer.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import footerTs from './examples/footer.ts' with { loader: 'text' };
+import { DatepickerHolidaysExample } from './examples/holidays';
+import holidaysHtml from './examples/holidays.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import holidaysTs from './examples/holidays.ts' with { loader: 'text' };
+import { DatepickerPresetsExample } from './examples/presets';
+import presetsHtml from './examples/presets.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import presetsTs from './examples/presets.ts' with { loader: 'text' };
+import { DatepickerToggleExample } from './examples/toggle';
+import toggleHtml from './examples/toggle.html' with { loader: 'text' };
 import { DatepickerMinMaxExample } from './examples/min-max';
 import min_maxHtml from './examples/min-max.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
@@ -84,6 +100,14 @@ const PAGE: DocsPageData = {
       html: iconHtml,
     },
     {
+      id: 'calendar-button',
+      title: 'Input with calendar button',
+      description:
+        'Add a button with <code>bsDatepickerToggle</code>, set to the input’s <code>bsDatepicker</code>, to open the calendar from an icon, and set <code>openOnFocus="false"</code> on the input so the calendar doesn’t cover what is being typed. The button opens the calendar and moves focus into it, and focus returns to it when a date is picked. <kbd>↓</kbd> in the input still opens the calendar. Give the button an accessible name. A <code>bsFormAdorn</code> is a label and can’t hold a button, so use a <code>div</code> with <code>.form-control.form-adorn</code>.',
+      example: DatepickerToggleExample,
+      html: toggleHtml,
+    },
+    {
       id: 'min-max-dates',
       title: 'Min and max dates',
       description:
@@ -91,6 +115,15 @@ const PAGE: DocsPageData = {
       example: DatepickerMinMaxExample,
       html: min_maxHtml,
       ts: min_maxTs,
+    },
+    {
+      id: 'holidays',
+      title: 'Holidays',
+      description:
+        'Mark dates without disabling them with <code>dateClass</code>, a function that returns classes for a date’s button, such as utilities like <code>.fg-danger</code>. Color alone doesn’t tell everyone why a date stands out, so also set <code>dateDescription</code>: its text, such as the holiday’s name, is added to the date’s accessible name and shown as a tooltip.',
+      example: DatepickerHolidaysExample,
+      html: holidaysHtml,
+      ts: holidaysTs,
     },
     {
       id: 'typed-dates',
@@ -123,10 +156,36 @@ const PAGE: DocsPageData = {
       id: 'date-range',
       title: 'Date range',
       description:
-        'Set <code>selectionMode="range"</code> to pick a start and an end date, and <code>monthsCount</code> to show months side by side. The calendar closes once both dates are picked.',
+        'Set <code>selectionMode="range"</code> to pick a start and an end date, and <code>monthsCount</code> to show months side by side. On screens narrower than 576px, the popup shows one month at a time. After the start date, screen readers hear “Choose an end date.” (set <code>rangeEndLabel</code> in <code>provideBsCalendarConfig()</code> to change it), and the calendar closes once both dates are picked.',
       example: DatepickerRangeExample,
       html: rangeHtml,
       ts: rangeTs,
+    },
+    {
+      id: 'today-and-clear',
+      title: 'Today and Clear buttons',
+      description:
+        'Add <code>todayButton</code> and <code>clearButton</code> for a row of buttons below the dates. Today selects today (as a one-day range in <code>range</code> mode, or adds it to <code>multiple</code> dates), Clear clears the value, and both close the calendar and return focus to the input. Change their text with <code>todayLabel</code> and <code>clearLabel</code> in <code>provideBsCalendarConfig()</code>, and show them on every datepicker with <code>provideBsDatepickerConfig({ todayButton: true, clearButton: true })</code>.',
+      example: DatepickerActionsExample,
+      html: actionsHtml,
+    },
+    {
+      id: 'date-presets',
+      title: 'Date presets',
+      description:
+        'Set the value from buttons next to the datepicker for common ranges, such as the last 7 days. <code>toIsoDate()</code> turns a local date into an ISO date, and rolls over days before the 1st. While the end date of a range is being picked, <code>endPlaceholder</code> on <code>bsDatepickerDisplay</code> shows the start date and a hint for the end date.',
+      example: DatepickerPresetsExample,
+      html: presetsHtml,
+      ts: presetsTs,
+    },
+    {
+      id: 'custom-footer',
+      title: 'Custom footer',
+      description:
+        'Set <code>footer</code> to an <code>ng-template</code> to show your own content below the dates, such as presets inside the calendar. The template’s <code>select</code> function selects dates and closes the calendar, like picking a date, and its implicit value is the current value.',
+      example: DatepickerFooterExample,
+      html: footerHtml,
+      ts: footerTs,
     },
     {
       id: 'first-day-of-week',
@@ -191,7 +250,7 @@ const PAGE: DocsPageData = {
       id: 'dark-mode',
       title: 'Dark mode',
       description:
-        'The calendar is rendered next to its input, so it follows the surrounding color mode. Set <code>colorMode</code> to force one for the calendar only.',
+        'The calendar is rendered next to its input, so it follows the surrounding color mode. Set <code>colorMode</code> to <code>light</code> or <code>dark</code> to force one for the calendar only, or to <code>auto</code> to follow the operating system.',
       example: DatepickerDarkExample,
       html: darkHtml,
     },
@@ -279,9 +338,47 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'colorMode',
-          type: "'light' | 'dark' | null",
+          type: "'light' | 'dark' | 'auto' | null",
           default: 'null',
-          description: 'Forces a color mode for the calendar.',
+          description: 'Forces a color mode for the calendar, or follows the OS with auto.',
+        },
+        {
+          name: 'dateClass',
+          type: '((iso: string) => string | string[] | null | undefined) | null',
+          default: 'null',
+          description: 'Returns classes for a date’s button, such as fg-danger for holidays.',
+        },
+        {
+          name: 'dateDescription',
+          type: '((iso: string) => string | null | undefined) | null',
+          default: 'null',
+          description: 'Returns a description added to a date’s accessible name and tooltip.',
+        },
+        {
+          name: 'todayButton',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows a Today button, which selects today and closes the calendar.',
+        },
+        {
+          name: 'clearButton',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows a Clear button, which clears the value and closes the calendar.',
+        },
+        {
+          name: 'footer',
+          type: 'TemplateRef<BsCalendarFooterContext> | null',
+          default: 'null',
+          description:
+            'Content below the dates. Its context has the value and a select function that selects dates and closes the calendar.',
+        },
+        {
+          name: 'openOnFocus',
+          type: 'boolean',
+          default: 'true',
+          description:
+            'Opens the calendar when an input gets focus or is clicked. Set false to open it from a bsDatepickerToggle.',
         },
         {
           name: 'dateFormat',
@@ -347,6 +444,22 @@ const PAGE: DocsPageData = {
           description: 'Emits when the calendar opens or closes.',
         },
         {
+          name: 'shown',
+          type: 'void',
+          description: 'Emits once the calendar has opened, after its transition.',
+        },
+        {
+          name: 'hidden',
+          type: 'void',
+          description: 'Emits once the calendar has closed, after its transition.',
+        },
+        {
+          name: 'selectionChange',
+          type: 'BsDateValue',
+          description:
+            'Emits when the user changes the selection in the calendar. Typing and changes from code don’t emit it.',
+        },
+        {
           name: 'textInvalid',
           type: 'BsDateTextInvalid',
           description:
@@ -375,6 +488,11 @@ const PAGE: DocsPageData = {
           description: 'The selected dates as text.',
         },
         {
+          name: 'rangeStart',
+          type: 'Signal<string | null>',
+          description: 'The start date picked while a range waits for its end date, or null.',
+        },
+        {
           name: 'textError',
           type: "Signal<'parse' | 'out-of-range' | 'disabled' | 'count' | null>",
           description:
@@ -385,7 +503,27 @@ const PAGE: DocsPageData = {
     {
       name: 'BsDatepickerDisplay',
       selector: '[bsDatepickerDisplay]',
-      inputs: [],
+      inputs: [
+        {
+          name: 'endPlaceholder',
+          type: 'string | null',
+          default: 'null',
+          description:
+            'Shown after the start date while a range’s end date is being picked, such as MM/DD/YYYY.',
+        },
+      ],
+    },
+    {
+      name: 'BsDatepickerToggle',
+      selector: 'button[bsDatepickerToggle]',
+      exportAs: 'bsDatepickerToggle',
+      inputs: [
+        {
+          name: 'bsDatepickerToggle',
+          type: 'BsDatepicker',
+          description: 'The datepicker that the button opens. Required.',
+        },
+      ],
     },
     {
       name: 'BsCalendar',
@@ -461,9 +599,58 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'colorMode',
-          type: "'light' | 'dark' | null",
+          type: "'light' | 'dark' | 'auto' | null",
           default: 'null',
-          description: 'Forces a color mode for the calendar.',
+          description: 'Forces a color mode for the calendar, or follows the OS with auto.',
+        },
+        {
+          name: 'dateClass',
+          type: '((iso: string) => string | string[] | null | undefined) | null',
+          default: 'null',
+          description: 'Returns classes for a date’s button, such as fg-danger for holidays.',
+        },
+        {
+          name: 'dateDescription',
+          type: '((iso: string) => string | null | undefined) | null',
+          default: 'null',
+          description: 'Returns a description added to a date’s accessible name and tooltip.',
+        },
+        {
+          name: 'todayButton',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows a Today button below the dates, which selects today.',
+        },
+        {
+          name: 'clearButton',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows a Clear button below the dates, which clears the selection.',
+        },
+        {
+          name: 'todayLabel',
+          type: 'string',
+          default: "'Today'",
+          description: 'Text of the Today button.',
+        },
+        {
+          name: 'clearLabel',
+          type: 'string',
+          default: "'Clear'",
+          description: 'Text of the Clear button.',
+        },
+        {
+          name: 'rangeEndLabel',
+          type: 'string',
+          default: "'Choose an end date.'",
+          description: 'Announced to screen readers after a range’s start date is picked.',
+        },
+        {
+          name: 'footer',
+          type: 'TemplateRef<BsCalendarFooterContext> | null',
+          default: 'null',
+          description:
+            'Content below the dates. Its context has the value and a select function that selects dates.',
         },
         {
           name: 'prevLabel',
@@ -541,7 +728,8 @@ const PAGE: DocsPageData = {
         {
           name: 'selectionComplete',
           type: 'BsDateValue',
-          description: 'Emits when a date, or a range’s end date, is picked.',
+          description:
+            'Emits when a date, a range’s end date, or a Today, Clear or footer action is picked.',
         },
       ],
       methods: [
@@ -549,6 +737,12 @@ const PAGE: DocsPageData = {
           name: 'focus()',
           type: 'void',
           description: 'Moves focus to the selected date or today.',
+        },
+        {
+          name: 'select(value)',
+          type: 'void',
+          description:
+            'Selects dates as if the user picked them: emits valueChange and selectionComplete.',
         },
         {
           name: 'isDateDisabled(iso)',

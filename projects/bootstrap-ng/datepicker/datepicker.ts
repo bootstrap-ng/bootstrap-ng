@@ -22,6 +22,7 @@ import {
   output,
   Provider,
   signal,
+  TemplateRef,
   untracked,
 } from '@angular/core';
 import {
@@ -31,10 +32,22 @@ import {
   ValidationErrors,
   Validator,
 } from '@angular/forms';
-import { autoPosition, BsPlacement, configToken, provideConfig, uniqueId } from 'bootstrap-ng/util';
+import {
+  autoPosition,
+  BsPlacement,
+  configToken,
+  getTransitionDuration,
+  provideConfig,
+  uniqueId,
+  waitForTransition,
+} from 'bootstrap-ng/util';
 import {
   BS_CALENDAR_CONFIG,
   BsCalendar,
+  BsCalendarColorMode,
+  BsCalendarFooterContext,
+  BsDateClass,
+  BsDateDescription,
   BsDateSelectionMode,
   BsDateValue,
   BsWeekNumbering,
@@ -107,7 +120,19 @@ export interface BsDatepickerConfig {
   calendarLabel: string;
   /** Size of an input datepicker. */
   size: BsFormControlSize;
+  /** Opens the calendar when an input datepicker gets focus or is clicked. */
+  openOnFocus: boolean;
+  /** Shows a Today button below the dates. */
+  todayButton: boolean;
+  /** Shows a Clear button below the dates. */
+  clearButton: boolean;
 }
+
+/**
+ * On screens narrower than 576px, popups show one month at a time, like Bootstrap's
+ * datepicker, so months side by side don't overflow a phone screen.
+ */
+const NARROW_SCREEN = '(width < 576px)';
 
 /** The defaults set with `provideBsDatepickerConfig()`. */
 export const BS_DATEPICKER_CONFIG = configToken<BsDatepickerConfig>('BS_DATEPICKER_CONFIG');
@@ -229,8 +254,33 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
    * null while it is. Cleared by accepted text, a picked date or a new value.
    */
   readonly textError = this.textErrorState.asReadonly();
-  /** Forces a color mode for the calendar: `light` or `dark`. */
-  readonly colorMode = input<'light' | 'dark' | null>(null);
+  /**
+   * Forces a color mode for the calendar: `light` or `dark`, or `auto` to follow the
+   * operating system.
+   */
+  readonly colorMode = input<BsCalendarColorMode>(null);
+  /** Returns classes for a date's button, such as `fg-danger` for holidays. */
+  readonly dateClass = input<BsDateClass | null>(null);
+  /**
+   * Returns a description of a date, such as a holiday's name. It is added to the date's
+   * accessible name and shown as a tooltip.
+   */
+  readonly dateDescription = input<BsDateDescription | null>(null);
+  /** Shows a Today button below the dates, which selects today and closes the calendar. */
+  readonly todayButton = input(this.config.todayButton ?? false, { transform: booleanAttribute });
+  /** Shows a Clear button below the dates, which clears the value and closes the calendar. */
+  readonly clearButton = input(this.config.clearButton ?? false, { transform: booleanAttribute });
+  /**
+   * Content shown below the dates, such as buttons for date presets. The template gets
+   * the value, and a `select` function that selects dates and closes the calendar.
+   */
+  readonly footer = input<TemplateRef<BsCalendarFooterContext> | null>(null);
+  /**
+   * Opens the calendar when an input gets focus or is clicked. Set it to `false` to open
+   * it only from a `bsDatepickerToggle` button, Arrow Down or `show()`, so typing a date
+   * isn't covered by the calendar.
+   */
+  readonly openOnFocus = input(this.config.openOnFocus ?? true, { transform: booleanAttribute });
   /** Where the calendar opens. */
   readonly placement = input<BsPlacement>(this.config.placement ?? 'bottom-start');
   /** Accessible name of the calendar popup. */
@@ -246,9 +296,26 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
   readonly openInput = input(false, { alias: 'open', transform: booleanAttribute });
   /** Emits when the calendar opens or closes. */
   readonly openChange = output<boolean>();
+  /** Emits once the calendar has opened, after its transition. */
+  readonly shown = output();
+  /** Emits once the calendar has closed, after its transition. */
+  readonly hidden = output();
+  /**
+   * Emits the value when the user changes the selection in the calendar: picks a date,
+   * completes a range, or uses a calendar button. Typing and changes from code don't
+   * emit it.
+   */
+  readonly selectionChange = output<BsDateValue>();
   private readonly openState = linkedSignal(() => this.openInput());
   /** Whether the calendar is open. */
   readonly isOpen = this.openState.asReadonly();
+
+  private readonly rangeStartState = signal<string | null>(null);
+  /**
+   * The start date picked in the open calendar while a range waits for its end date, or
+   * null. The value only changes once both dates are picked.
+   */
+  readonly rangeStart = this.rangeStartState.asReadonly();
 
   /** The selected dates as text, or an empty string. */
   readonly display = computed(() => {
@@ -261,6 +328,18 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
   readonly calendarId = uniqueId('bs-datepicker');
   private readonly displayElement = contentChild(forwardRef(() => BsDatepickerDisplay));
   private readonly calendarRef = signal<ComponentRef<BsCalendar> | null>(null);
+  /** `bsDatepickerToggle` buttons that open this datepicker. */
+  private readonly toggles = signal<readonly HTMLElement[]>([]);
+  /** Where focus returns when the calendar closes: the trigger that opened it. */
+  private opener: HTMLElement | null = null;
+  /** The toggle that is opening the calendar, until `show()` makes it the opener. */
+  private nextOpener: HTMLElement | null = null;
+  /** Whether the screen is too narrow for months side by side. */
+  private readonly narrow = signal(false);
+  /** Counts openings and closings, so a stale transition doesn't finish a newer one. */
+  private run = 0;
+  /** Whether the calendar is playing its closing transition. */
+  private closing = false;
   private focusOnOpen = false;
   private returningFocus = false;
   private cleanups: (() => void)[] = [];
@@ -316,7 +395,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       if (this.isOpen()) {
         untracked(() => this.createCalendar());
       } else {
-        this.destroyCalendar();
+        untracked(() => this.closeCalendar());
       }
     });
 
@@ -335,7 +414,16 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       host?.setAttribute('aria-label', this.calendarLabel());
     });
 
-    inject(DestroyRef).onDestroy(() => this.destroyCalendar());
+    const destroyRef = inject(DestroyRef);
+    const view = this.document.defaultView;
+    if (typeof view?.matchMedia === 'function') {
+      const media = view.matchMedia(NARROW_SCREEN);
+      this.narrow.set(media.matches);
+      const onChange = (event: MediaQueryListEvent) => this.narrow.set(event.matches);
+      media.addEventListener('change', onChange);
+      destroyRef.onDestroy(() => media.removeEventListener('change', onChange));
+    }
+    destroyRef.onDestroy(() => this.destroyCalendar());
   }
 
   override writeValue(value: BsDateValue | null | undefined): void {
@@ -356,7 +444,11 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
 
   /** Opens the calendar. */
   show(): void {
+    // The trigger that opens the calendar gets focus back when it closes.
+    const opener = this.nextOpener;
+    this.nextOpener = null;
     if (!this.isOpen() && !this.isDisabled()) {
+      this.opener = opener;
       this.openState.set(true);
       this.openChange.emit(true);
     }
@@ -383,7 +475,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
   /** Opens the calendar and moves focus into it. */
   focusCalendar(): void {
     const calendar = this.calendarRef();
-    if (calendar) {
+    if (calendar && !this.closing) {
       calendar.instance.focus();
     } else {
       // The calendar is created by an effect, so focus it once it is.
@@ -392,15 +484,33 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
     }
   }
 
+  /** @internal Opens the calendar from a `bsDatepickerToggle` button, or closes it. */
+  toggleFrom(toggle: HTMLElement): void {
+    if (this.isOpen()) {
+      this.hide();
+    } else if (!this.isDisabled()) {
+      this.nextOpener = toggle;
+      this.focusCalendar();
+    }
+  }
+
+  /** @internal Adds a `bsDatepickerToggle` button, and returns a function that removes it. */
+  addToggle(toggle: HTMLElement): () => void {
+    this.toggles.update((toggles) => [...toggles, toggle]);
+    return () => this.toggles.update((toggles) => toggles.filter((t) => t !== toggle));
+  }
+
   protected onFocus(): void {
-    if (this.element instanceof HTMLInputElement && !this.returningFocus) {
+    if (this.element instanceof HTMLInputElement && !this.returningFocus && this.openOnFocus()) {
       this.show();
     }
   }
 
   protected onClick(): void {
     if (this.element instanceof HTMLInputElement) {
-      this.show();
+      if (this.openOnFocus()) {
+        this.show();
+      }
     } else if (this.isOpen()) {
       this.hide();
     } else {
@@ -552,7 +662,8 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
     }
   }
 
-  protected onFocusout(event: Event): void {
+  /** @internal Closes the calendar when focus leaves the trigger, its toggles and the popup. */
+  onFocusout(event: Event): void {
     const next = (event as FocusEvent).relatedTarget as Node | null;
     if (next && !this.contains(next)) {
       this.hide();
@@ -567,17 +678,24 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       max: this.max(),
       dateDisabled: this.dateDisabled(),
       firstWeekday: this.firstWeekday(),
-      monthsCount: this.monthsCount(),
+      // Popups show one month at a time on narrow screens.
+      monthsCount: this.narrow() ? 1 : this.monthsCount(),
       weekNumbers: this.weekNumbers(),
       weekNumbering: this.weekNumbering(),
       wareki: this.wareki(),
       locale: this.locale(),
       colorMode: this.colorMode(),
+      dateClass: this.dateClass(),
+      dateDescription: this.dateDescription(),
+      todayButton: this.todayButton(),
+      clearButton: this.clearButton(),
+      footer: this.footer(),
       disabled: this.isDisabled(),
     };
   }
 
-  private format(iso: string): string {
+  /** @internal Formats a date as the datepicker shows it. */
+  format(iso: string): string {
     const date = parseIsoDate(iso);
     if (!date) {
       return iso;
@@ -597,6 +715,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
   private contains(node: Node): boolean {
     return (
       this.element.contains(node) ||
+      this.toggles().some((toggle) => toggle.contains(node)) ||
       !!(this.calendarRef()?.location.nativeElement as HTMLElement | undefined)?.contains(node)
     );
   }
@@ -607,8 +726,13 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
 
   private createCalendar(): void {
     if (this.calendarRef()) {
-      return;
+      if (!this.closing) {
+        return;
+      }
+      // Reopened while closing: start again with a new popup.
+      this.destroyCalendar();
     }
+    const run = ++this.run;
     const host = this.document.createElement('div');
     host.id = this.calendarId;
     host.setAttribute('role', 'dialog');
@@ -637,9 +761,14 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
     const valueSub = calendar.instance.value.subscribe((value) => {
       // A range's start date stays in the calendar until its end date is picked, so the
       // form never gets a half range, and dismissing the popup keeps the previous range.
-      if (this.selectionMode() !== 'range' || selectedDates(value).length !== 1) {
+      const dates = selectedDates(value);
+      if (this.selectionMode() === 'range' && dates.length === 1) {
+        this.rangeStartState.set(dates[0] ?? null);
+      } else {
+        this.rangeStartState.set(null);
         this.setTextError(null);
         this.updateValue(value);
+        this.selectionChange.emit(value);
       }
     });
     const completeSub = calendar.instance.selectionComplete.subscribe(() => {
@@ -683,6 +812,44 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       () => this.document.removeEventListener('click', onDocumentClick, true),
       autoPosition(reference, host, () => ({ placement: this.placement(), offset: 4 })),
     ];
+
+    // Bootstrap's CSS fades and scales the popup in when it is added.
+    void waitForTransition(host).then(() => {
+      if (run === this.run) {
+        this.shown.emit();
+      }
+    });
+  }
+
+  /** Plays Bootstrap's closing transition, then removes the calendar. */
+  private closeCalendar(): void {
+    const calendar = this.calendarRef();
+    if (!calendar || this.closing) {
+      return;
+    }
+    const host = calendar.location.nativeElement as HTMLElement;
+    const run = ++this.run;
+    this.rangeStartState.set(null);
+    if (host.contains(this.document.activeElement)) {
+      this.returnFocus();
+    }
+    host.setAttribute('data-vc-calendar-hidden', '');
+    host.setAttribute('data-vc-calendar-closing', '');
+    host.inert = true;
+    const finish = () => {
+      this.destroyCalendar();
+      this.hidden.emit();
+    };
+    if (!getTransitionDuration(host)) {
+      finish();
+      return;
+    }
+    this.closing = true;
+    void waitForTransition(host).then(() => {
+      if (run === this.run) {
+        finish();
+      }
+    });
   }
 
   private destroyCalendar(): void {
@@ -690,6 +857,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
     if (!calendar) {
       return;
     }
+    this.closing = false;
     const calendarElement = calendar.location.nativeElement as HTMLElement;
     const focusInside = calendarElement.contains(this.document.activeElement);
     this.cleanups.forEach((cleanup) => cleanup());
@@ -698,22 +866,25 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
     calendar.destroy();
     calendarElement.remove();
     this.calendarRef.set(null);
+    this.rangeStartState.set(null);
     if (focusInside) {
       this.returnFocus();
     }
   }
 
-  /** Focuses the trigger without reopening the calendar. */
+  /** Focuses the trigger that opened the calendar, without reopening the calendar. */
   private returnFocus(): void {
     this.returningFocus = true;
-    this.element.focus({ preventScroll: true });
+    (this.opener ?? this.element).focus({ preventScroll: true });
     this.returningFocus = false;
   }
 }
 
 /**
  * The text of a `bsDatepicker` button, which shows the selected dates. Its content is
- * shown while no date is selected, so icons next to it stay in place.
+ * shown while no date is selected, so icons next to it stay in place. In `range` mode,
+ * set `endPlaceholder` to show the start date and a hint for the end date while the end
+ * date is being picked.
  *
  * ```html
  * <button type="button" bsButton="outline" theme="secondary" bsDatepicker>
@@ -725,7 +896,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
 @Component({
   selector: '[bsDatepickerDisplay]',
   template: `
-    @if (datepicker.display(); as text) {
+    @if (text(); as text) {
       {{ text }}
     } @else {
       <ng-content />
@@ -734,4 +905,61 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
 })
 export class BsDatepickerDisplay {
   protected readonly datepicker = inject(BsDatepicker);
+  /**
+   * Shown after the start date while a range's end date is being picked, such as
+   * `MM/DD/YYYY`.
+   */
+  readonly endPlaceholder = input<string | null>(null);
+
+  protected readonly text = computed(() => {
+    const start = this.datepicker.rangeStart();
+    const end = this.endPlaceholder();
+    return start && end ? `${this.datepicker.format(start)} – ${end}` : this.datepicker.display();
+  });
+}
+
+/**
+ * A button that opens a `bsDatepicker` input's calendar and moves focus into it, such as
+ * a calendar icon next to the input. Pair it with `openOnFocus="false"` on the input, so
+ * that typing a date isn't covered by the calendar. Give it an accessible name.
+ *
+ * ```html
+ * <div class="form-control form-adorn">
+ *   <input type="text" class="form-ghost" bsDatepicker #date="bsDatepicker" openOnFocus="false" />
+ *   <button type="button" class="btn-icon" [bsDatepickerToggle]="date" aria-label="Choose date">
+ *     …
+ *   </button>
+ * </div>
+ * ```
+ */
+@Directive({
+  selector: 'button[bsDatepickerToggle]',
+  exportAs: 'bsDatepickerToggle',
+  host: {
+    'aria-haspopup': 'dialog',
+    '[attr.aria-expanded]': 'datepicker().isOpen()',
+    '[attr.aria-controls]': 'datepicker().isOpen() ? datepicker().calendarId : null',
+    '[disabled]': 'datepicker().isDisabled()',
+    '(click)': 'datepicker().toggleFrom(element)',
+    '(keydown.escape)': 'onEscape($event)',
+    '(focusout)': 'datepicker().onFocusout($event)',
+  },
+})
+export class BsDatepickerToggle {
+  protected readonly element = inject<ElementRef<HTMLButtonElement>>(ElementRef).nativeElement;
+  /** The datepicker that the button opens. */
+  readonly datepicker = input.required<BsDatepicker>({ alias: 'bsDatepickerToggle' });
+
+  constructor() {
+    effect((onCleanup) => {
+      onCleanup(this.datepicker().addToggle(this.element));
+    });
+  }
+
+  protected onEscape(event: Event): void {
+    if (this.datepicker().isOpen()) {
+      event.preventDefault();
+      this.datepicker().hide();
+    }
+  }
 }

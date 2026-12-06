@@ -16,6 +16,7 @@ import {
   output,
   Provider,
   signal,
+  TemplateRef,
   untracked,
 } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -37,6 +38,29 @@ export type BsDateValue = string | string[] | null;
  * (the US convention when weeks start on Sunday).
  */
 export type BsWeekNumbering = 'iso' | 'simple';
+
+/**
+ * A color mode for a calendar: `light` or `dark`, or `auto` to follow the operating
+ * system. `null` follows the surrounding page.
+ */
+export type BsCalendarColorMode = 'light' | 'dark' | 'auto' | null;
+
+/** Returns classes for a date, such as `fg-danger` for holidays. */
+export type BsDateClass = (iso: string) => string | string[] | null | undefined;
+
+/** Returns a description of a date, such as a holiday's name, or nothing. */
+export type BsDateDescription = (iso: string) => string | null | undefined;
+
+/** What a calendar's `footer` template gets. */
+export interface BsCalendarFooterContext {
+  /** The calendar's value. */
+  $implicit: BsDateValue;
+  /**
+   * Selects dates and completes the selection, like picking a date: a datepicker closes
+   * its popup and returns focus to its trigger.
+   */
+  select: (value: BsDateValue) => void;
+}
 
 interface CalendarDay {
   iso: string;
@@ -205,6 +229,16 @@ export interface BsCalendarConfig {
   nextYearsLabel: string;
   /** Shows years as Japanese era years (Wareki), such as 令和8年（2026）. */
   wareki: boolean;
+  /** Shows a Today button below the dates. */
+  todayButton: boolean;
+  /** Shows a Clear button below the dates. */
+  clearButton: boolean;
+  /** Text of the Today button. */
+  todayLabel: string;
+  /** Text of the Clear button. */
+  clearLabel: string;
+  /** Announced to screen readers after a range's start date is picked. */
+  rangeEndLabel: string;
 }
 
 /** The defaults set with `provideBsCalendarConfig()`. */
@@ -416,8 +450,10 @@ export function provideBsCalendarConfig(config: Partial<BsCalendarConfig>): Prov
                             type="button"
                             data-vc-date-btn
                             [attr.data-iso]="day.iso"
+                            [class]="dateClasses(day.iso)"
                             [tabIndex]="day.iso === tabStop() && !day.month ? 0 : -1"
                             [attr.aria-label]="dateLabel(day.iso)"
+                            [attr.title]="describeDate(day.iso)"
                             [attr.aria-current]="day.iso === today ? 'date' : null"
                             [attr.aria-disabled]="isDisabled() || isDateDisabled(day.iso) || null"
                             (click)="pick(day.iso)"
@@ -445,6 +481,35 @@ export function provideBsCalendarConfig(config: Partial<BsCalendarConfig>): Prov
         monthSelectionLabel()
       }}</span>
       <span class="visually-hidden" [id]="idPrefix + '-year-hint'">{{ yearSelectionLabel() }}</span>
+    }
+    @if (selectionMode() === 'range') {
+      <!-- Stays on the page, so screen readers notice when its text changes. -->
+      <span class="visually-hidden" role="status">{{ rangeStatus() }}</span>
+    }
+    @if (todayButton() || clearButton()) {
+      <div class="d-grid gap-2 mt-3" [class.grid-cols-2]="todayButton() && clearButton()">
+        @if (todayButton()) {
+          <button
+            type="button"
+            class="btn-solid theme-secondary btn-sm"
+            [disabled]="isDisabled() || isDateDisabled(today)"
+            (click)="selectToday()">
+            {{ todayLabel() }}
+          </button>
+        }
+        @if (clearButton()) {
+          <button
+            type="button"
+            class="btn-text theme-secondary btn-sm"
+            [disabled]="isDisabled()"
+            (click)="select(emptyValue)">
+            {{ clearLabel() }}
+          </button>
+        }
+      </div>
+    }
+    @if (footer(); as footer) {
+      <ng-container *ngTemplateOutlet="footer; context: footerContext()" />
     }
     <ng-template #header let-id="id" let-index="index" let-month="month" let-year="year">
       <div data-vc="header">
@@ -486,10 +551,12 @@ export function provideBsCalendarConfig(config: Partial<BsCalendarConfig>): Prov
   `,
   host: {
     'data-vc': 'calendar',
-    '[attr.data-bs-theme]': 'colorMode()',
-    // Bootstrap's datepicker CSS sets `color-scheme: light dark`, which follows the OS
-    // color mode instead of the page's `data-bs-theme`; inherit the page's instead.
-    '[style.color-scheme]': 'colorMode() ? null : "inherit"',
+    '[attr.data-bs-theme]': 'colorMode() === "auto" ? null : colorMode()',
+    // Some Bootstrap versions set `color-scheme: light dark` on the calendar, which follows
+    // the OS color mode instead of the page's `data-bs-theme`; inherit the page's instead.
+    // Bootstrap's colors use `light-dark()`, so `light dark` follows the OS for `auto`.
+    '[style.color-scheme]':
+      'colorMode() === "auto" ? "light dark" : colorMode() ? null : "inherit"',
     '(focusout)': 'onFocusout($event)',
     '(keydown)': 'onHostKeydown($event)',
   },
@@ -522,8 +589,11 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
    * `undefined` uses the browser's language.
    */
   readonly locale = input<string | undefined>(this.config.locale ?? this.localeId);
-  /** Forces a color mode for the calendar: `light` or `dark`. */
-  readonly colorMode = input<'light' | 'dark' | null>(null);
+  /**
+   * Forces a color mode for the calendar: `light` or `dark`, or `auto` to follow the
+   * operating system.
+   */
+  readonly colorMode = input<BsCalendarColorMode>(null);
   /** Accessible name of the previous month button. */
   readonly prevLabel = input(this.config.prevLabel ?? 'Previous month');
   /** Accessible name of the next month button. */
@@ -561,8 +631,30 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
    * Japanese locale such as `ja-JP` for 令和; other locales show names such as Reiwa.
    */
   readonly wareki = input(this.config.wareki ?? false, { transform: booleanAttribute });
+  /** Returns classes for a date's button, such as `fg-danger` for holidays. */
+  readonly dateClass = input<BsDateClass | null>(null);
+  /**
+   * Returns a description of a date, such as a holiday's name. It is added to the date's
+   * accessible name and shown as a tooltip.
+   */
+  readonly dateDescription = input<BsDateDescription | null>(null);
+  /** Shows a Today button below the dates, which selects today. */
+  readonly todayButton = input(this.config.todayButton ?? false, { transform: booleanAttribute });
+  /** Shows a Clear button below the dates, which clears the selection. */
+  readonly clearButton = input(this.config.clearButton ?? false, { transform: booleanAttribute });
+  /** Text of the Today button. */
+  readonly todayLabel = input(this.config.todayLabel ?? 'Today');
+  /** Text of the Clear button. */
+  readonly clearLabel = input(this.config.clearLabel ?? 'Clear');
+  /** Announced to screen readers after a range's start date is picked. */
+  readonly rangeEndLabel = input(this.config.rangeEndLabel ?? 'Choose an end date.');
+  /**
+   * Content shown below the dates, such as buttons for date presets. The template gets
+   * the value, and a `select` function that selects dates and completes the selection.
+   */
+  readonly footer = input<TemplateRef<BsCalendarFooterContext> | null>(null);
 
-  /** Emits when the user completes a selection: a date, or a range's end date. */
+  /** Emits when the user completes a selection: a date, a range's end date, or an action. */
   readonly selectionComplete = output<BsDateValue>();
 
   protected readonly today = toIsoDate(
@@ -738,6 +830,74 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
     }
   }
 
+  /**
+   * Selects dates and completes the selection, as if the user picked them: emits
+   * `valueChange` and `selectionComplete`, and shows the first date.
+   */
+  select(value: BsDateValue): void {
+    if (this.isDisabled()) {
+      return;
+    }
+    const dates = [...new Set(selectedDates(value))].sort();
+    let next: BsDateValue;
+    switch (this.selectionMode()) {
+      case 'single':
+        next = dates[0] ?? null;
+        break;
+      case 'multiple':
+        next = dates;
+        break;
+      case 'range': {
+        // A range has both dates, so one date selects a one-day range.
+        const start = dates[0];
+        next = start ? [start, dates.at(-1) ?? start] : [];
+        break;
+      }
+    }
+    this.updateValue(next);
+    const first = selectedDates(next)[0];
+    if (first) {
+      this.focused.set(first);
+    }
+    this.markTouched();
+    this.selectionComplete.emit(next);
+  }
+
+  /** Selects today: alone, as a one-day range, or added to multiple dates. */
+  protected selectToday(): void {
+    const mode = this.selectionMode();
+    this.select(
+      mode === 'single'
+        ? this.today
+        : mode === 'range'
+          ? [this.today, this.today]
+          : [...this.dates(), this.today],
+    );
+  }
+
+  protected readonly footerContext = computed<BsCalendarFooterContext>(() => ({
+    $implicit: this.value(),
+    select: (value) => this.select(value),
+  }));
+
+  /** Tells screen readers to pick an end date while a range has only its start. */
+  protected readonly rangeStatus = computed(() =>
+    this.selectionMode() === 'range' && this.dates().length === 1 ? this.rangeEndLabel() : '',
+  );
+
+  protected dateClasses(iso: string): string | string[] | null {
+    return this.dateClass()?.(iso) ?? null;
+  }
+
+  protected describeDate(iso: string): string | null {
+    const description = this.dateDescription()?.(iso)?.trim();
+    // An empty description adds nothing.
+    if (!description) {
+      return null;
+    }
+    return description;
+  }
+
   /** Whether a date can't be selected because of `min`, `max` or `dateDisabled`. */
   isDateDisabled(iso: string): boolean {
     const min = this.min();
@@ -792,7 +952,9 @@ export class BsCalendar extends BsValueControl<BsDateValue> {
   }
 
   protected dateLabel(iso: string): string {
-    return this.dateFormat().format(requireDate(iso));
+    const label = this.dateFormat().format(requireDate(iso));
+    const description = this.describeDate(iso);
+    return description ? `${label}, ${description}` : label;
   }
 
   protected selectedState(iso: string): string | null {

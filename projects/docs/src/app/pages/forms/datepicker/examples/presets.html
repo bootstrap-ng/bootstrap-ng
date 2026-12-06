@@ -1,0 +1,35 @@
+<div class="d-flex flex-column align-items-start gap-2">
+  <span class="form-label mb-0" id="datepickerPresetsLabel">Report dates</span>
+  <button
+    type="button"
+    bsButton="outline"
+    theme="secondary"
+    bsDatepicker
+    locale="en-US"
+    selectionMode="range"
+    aria-labelledby="datepickerPresetsLabel datepickerPresetsValue"
+    [dateFormat]="numeric"
+    [(value)]="report">
+    <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M11 6.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm-3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm-5 3a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5z" />
+      <path
+        d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5M1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4z" />
+    </svg>
+    <span id="datepickerPresetsValue" bsDatepickerDisplay endPlaceholder="MM/DD/YYYY">
+      MM/DD/YYYY – MM/DD/YYYY
+    </span>
+  </button>
+  <div class="d-flex flex-wrap gap-2" role="group" aria-label="Report date presets">
+    @for (preset of presets; track preset.days) {
+      <button
+        type="button"
+        bsButton="outline"
+        theme="secondary"
+        size="sm"
+        (click)="report.set(lastDays(preset.days))">
+        {{ preset.label }}
+      </button>
+    }
+  </div>
+</div>

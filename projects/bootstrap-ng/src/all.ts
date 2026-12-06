@@ -17,7 +17,7 @@ import {
   BsComboboxOption,
   BsComboboxSearch,
 } from 'bootstrap-ng/combobox';
-import { BsDatepicker, BsDatepickerDisplay } from 'bootstrap-ng/datepicker';
+import { BsDatepicker, BsDatepickerDisplay, BsDatepickerToggle } from 'bootstrap-ng/datepicker';
 import { BS_DIALOG, BsDrawer, BsDrawerToggle } from 'bootstrap-ng/dialog';
 import { BsFileDropzone } from 'bootstrap-ng/file-dropzone';
 import {
@@ -97,6 +97,7 @@ export const BS_FORMS = [
   BsCalendar,
   BsDatepicker,
   BsDatepickerDisplay,
+  BsDatepickerToggle,
   BsOtp,
   BsOtpInput,
   BsStrength,
