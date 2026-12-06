@@ -7,7 +7,9 @@ import re
 import urllib.error
 import urllib.request
 
-HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+HUNK_RE = re.compile(
+    r"^@@ -\d+(?:,(?P<old_len>\d+))? \+(?P<new_start>\d+)(?:,(?P<new_len>\d+))? @@"
+)
 FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 FILE_BOUNDARY_PREFIXES = ("+++ ", "--- ", "diff --git ")
 
@@ -70,13 +72,13 @@ def normalize_style_token(s: str) -> str:
 
 
 def is_added(diff_line: str) -> bool:
-    """Return True for an added line, excluding the +++ file header."""
-    return diff_line.startswith("+") and not diff_line.startswith("+++")
+    """Return True for an added hunk line (file headers never reach hunks)."""
+    return diff_line.startswith("+")
 
 
 def is_removed(diff_line: str) -> bool:
-    """Return True for a removed line, excluding the --- file header."""
-    return diff_line.startswith("-") and not diff_line.startswith("---")
+    """Return True for a removed hunk line (file headers never reach hunks)."""
+    return diff_line.startswith("-")
 
 
 def normalized_lines(hunk: dict, predicate) -> list[str]:
@@ -91,12 +93,31 @@ def normalized_lines(hunk: dict, predicate) -> list[str]:
 
 
 def split_file_hunks(diff_text: str) -> dict[str, list[dict]]:
-    """Split a unified diff into hunks, keyed by the new file path."""
+    """Split a unified diff into hunks, keyed by the new file path.
+
+    Hunk bodies are read by the line counts in each @@ header, so a body line
+    that looks like a file header (a removed "-- comment" shows as
+    "--- comment") stays in its hunk.
+    """
     files: dict[str, list[dict]] = {}
     current_file = None
     current_hunk: dict | None = None
+    old_left = new_left = 0
 
     for diff_line in diff_text.splitlines():
+        if current_hunk is not None and (old_left > 0 or new_left > 0):
+            if diff_line.startswith("\\"):
+                continue  # "\ No newline at end of file"
+            current_hunk["lines"].append(diff_line)
+            if diff_line.startswith("-"):
+                old_left -= 1
+            elif diff_line.startswith("+"):
+                new_left -= 1
+            else:
+                old_left -= 1
+                new_left -= 1
+            continue
+
         if diff_line.startswith("+++ b/"):
             current_file = diff_line[6:].strip()
             files.setdefault(current_file, [])
@@ -114,12 +135,12 @@ def split_file_hunks(diff_text: str) -> dict[str, list[dict]]:
         if m:
             current_hunk = {
                 "header": diff_line,
-                "start_new": int(m.group(1)),
+                "start_new": int(m.group("new_start")),
                 "lines": [],
             }
+            old_left = int(m.group("old_len") or 1)
+            new_left = int(m.group("new_len") or 1)
             files[current_file].append(current_hunk)
-        elif current_hunk is not None:
-            current_hunk["lines"].append(diff_line)
 
     return files
 
@@ -619,6 +640,15 @@ def update_approval(clean: bool) -> bool:
     return clean and approved
 
 
+def dismiss_if_current_head() -> None:
+    """Dismiss the bot's approval when the latest commit could not be reviewed.
+
+    An approval from an earlier commit must not let unreviewed code auto-merge.
+    """
+    if is_current_head():
+        update_approval(False)
+
+
 def set_output(name: str, value: str) -> None:
     """Pass a step output to later workflow steps and jobs."""
     path = os.environ.get("GITHUB_OUTPUT")
@@ -639,12 +669,14 @@ def main() -> None:
     if not raw_diff.strip() or not no_ws_diff.strip():
         print(NO_DIFF_MESSAGE)
         mark_not_reviewed(existing, NO_DIFF_MESSAGE)
+        dismiss_if_current_head()
         return
 
     annotated_diff, valid_lines_by_file = annotate_diff(raw_diff, no_ws_diff)
     if not valid_lines_by_file:
         print(STYLE_ONLY_MESSAGE)
         mark_not_reviewed(existing, STYLE_ONLY_MESSAGE)
+        dismiss_if_current_head()
         return
 
     guidelines = read_text(GUIDELINES_FILE) if os.path.exists(GUIDELINES_FILE) else ""
@@ -653,9 +685,7 @@ def main() -> None:
         parsed = request_review(api_key, user_message, model)
     except Exception:
         mark_not_reviewed(existing, "the Ollama request failed (see the workflow log).")
-        # An approval from an earlier commit must not let unreviewed code auto-merge.
-        if is_current_head():
-            update_approval(False)
+        dismiss_if_current_head()
         raise
     findings = build_findings(parsed, valid_lines_by_file)
     clean = is_clean_review(parsed, findings)
