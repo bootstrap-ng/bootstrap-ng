@@ -67,8 +67,56 @@ export type BsDualRangeValue = [start: number, end: number];
     }
   `,
   // The thumbs are two range inputs on top of each other. Only their thumbs take the
-  // pointer, and the start input's track paints the fill between both thumbs.
+  // pointer. Both tracks are transparent, and the host paints the track and the fill
+  // between the thumbs once, under both inputs, so neither track covers the other thumb.
   styles: `
+    :host {
+      --bs-dual-range-from: calc(
+        var(--bs-range-thumb-width) * 0.5 + var(--bs-range-start, 0) *
+          (100% - var(--bs-range-thumb-width))
+      );
+      --bs-dual-range-to: calc(
+        var(--bs-range-thumb-width) * 0.5 + var(--bs-range-fill, 0) *
+          (100% - var(--bs-range-thumb-width))
+      );
+    }
+    :host::before {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline: 0;
+      block-size: var(--bs-range-track-height);
+      content: '';
+      background-color: var(--bs-range-track-bg);
+      background-image: linear-gradient(
+        var(--bs-range-track-fill-direction),
+        transparent var(--bs-dual-range-from),
+        var(--bs-range-track-fill-bg) var(--bs-dual-range-from),
+        var(--bs-range-track-fill-bg) var(--bs-dual-range-to),
+        transparent var(--bs-dual-range-to)
+      );
+      border-radius: var(--bs-range-track-border-radius);
+      box-shadow: var(--bs-range-track-box-shadow);
+      transform: translateY(-50%);
+      cursor: var(--bs-range-track-cursor);
+    }
+    :host:has(.form-range-input:disabled)::before {
+      --bs-range-track-fill-bg: var(--bs-range-track-disabled-bg);
+    }
+    @media (forced-colors: active) {
+      :host::before {
+        --bs-range-track-bg: Canvas;
+        --bs-range-track-fill-bg: Highlight;
+        --bs-range-track-disabled-bg: GrayText;
+        forced-color-adjust: none;
+        outline: 1px solid CanvasText;
+      }
+      .form-range-input::-webkit-slider-runnable-track {
+        outline: none;
+      }
+      .form-range-input::-moz-range-track {
+        outline: none;
+      }
+    }
     .form-range-input {
       /* Positioned, so z-index can raise either thumb above the other. */
       position: relative;
@@ -96,41 +144,13 @@ export type BsDualRangeValue = [start: number, end: number];
     .form-range-input:disabled::-moz-range-thumb {
       pointer-events: none;
     }
-    .form-range-input + .form-range-input::-webkit-slider-runnable-track {
+    .form-range-input::-webkit-slider-runnable-track {
       background: none;
       box-shadow: none;
     }
-    .form-range-input + .form-range-input::-moz-range-track {
+    .form-range-input::-moz-range-track {
       background: none;
       box-shadow: none;
-    }
-    .bs-dual-range-start::-webkit-slider-runnable-track {
-      background-image: linear-gradient(
-        var(--bs-range-track-fill-direction),
-        transparent var(--bs-dual-range-from),
-        var(--bs-range-track-fill-bg) var(--bs-dual-range-from),
-        var(--bs-range-track-fill-bg) var(--bs-dual-range-to),
-        transparent var(--bs-dual-range-to)
-      );
-    }
-    .bs-dual-range-start::-moz-range-track {
-      background-image: linear-gradient(
-        var(--bs-range-track-fill-direction),
-        transparent var(--bs-dual-range-from),
-        var(--bs-range-track-fill-bg) var(--bs-dual-range-from),
-        var(--bs-range-track-fill-bg) var(--bs-dual-range-to),
-        transparent var(--bs-dual-range-to)
-      );
-    }
-    :host {
-      --bs-dual-range-from: calc(
-        var(--bs-range-thumb-width) * 0.5 + var(--bs-range-start, 0) *
-          (100% - var(--bs-range-thumb-width))
-      );
-      --bs-dual-range-to: calc(
-        var(--bs-range-thumb-width) * 0.5 + var(--bs-range-fill, 0) *
-          (100% - var(--bs-range-thumb-width))
-      );
     }
   `,
   host: {
