@@ -15,6 +15,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Datepicker: the popup plays Bootstrap's closing transition, and new `shown` and `hidden` outputs emit after the opening and closing transitions.
 - Datepicker: new `selectionChange` output, which emits only when the user changes the selection in the calendar.
 - Calendar and datepicker: `colorMode="auto"` makes the calendar follow the operating system's color mode.
+- Dual range: the end thumb is no longer partly hidden by the track once the start thumb passes the middle.
 
 ## 6.0.0-alpha.13 - 2026-12-02
 
