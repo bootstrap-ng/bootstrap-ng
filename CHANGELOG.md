@@ -2,7 +2,7 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.14 - 2026-12-08
 
 - Calendar and datepicker: `todayButton` and `clearButton` show Today and Clear buttons below the dates, with labels in the calendar config.
 - Calendar and datepicker: `footer` takes an `ng-template` shown below the dates, whose `select` function selects dates, such as presets, and closes a datepicker.
