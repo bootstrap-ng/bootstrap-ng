@@ -456,6 +456,12 @@ test('a tooltip shows on hover and on focus', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toHaveText('Tooltip on top');
 });
 
+test('a tooltip with an HTML template keeps the spaces between tags', async ({ page }) => {
+  await page.goto('components/tooltip/');
+  await example(page, 'template').getByRole('button', { name: 'Tooltip with HTML' }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Tooltip with HTML');
+});
+
 test('a toast shows and closes', async ({ page }) => {
   await page.goto('components/toasts/');
   const demo = example(page, 'basic');

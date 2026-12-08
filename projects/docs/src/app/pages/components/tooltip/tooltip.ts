@@ -24,7 +24,7 @@ const PAGE: DocsPageData = {
       id: 'template',
       title: 'Rich content',
       description:
-        'Pass an <code>ng-template</code> instead of text for formatted content. Text is always rendered as text, never as HTML.',
+        'Pass an <code>ng-template</code> instead of text for formatted content. Text is always rendered as text, never as HTML. Angular drops spaces that sit alone between two tags, so write <code>&amp;ngsp;</code> where one must stay.',
       example: TooltipTemplateExample,
       html: templateHtml,
     },
