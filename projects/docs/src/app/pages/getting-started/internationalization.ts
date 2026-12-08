@@ -142,7 +142,11 @@ export class App {
         'emptyText, loadingText, selectAllLabel, selectHeader, rowLabel, detailHeader, expandLabel, resizeLabel, sortAnnouncement',
     },
     { name: 'Chips', path: '/forms/chips', inputs: 'removeLabel, and aria-label on bsChipDismiss' },
-    { name: 'Combobox', path: '/forms/combobox', inputs: 'countText' },
+    {
+      name: 'Combobox',
+      path: '/forms/combobox',
+      inputs: 'countText, removeLabel, selectedChipText',
+    },
     {
       name: 'Datepicker',
       path: '/forms/datepicker',

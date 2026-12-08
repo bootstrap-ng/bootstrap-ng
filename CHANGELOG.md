@@ -2,6 +2,11 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Combobox: new editable `div[bsComboboxInput]`, a text field that filters a `bsComboboxMenu` as you type, with chips for `multiple` values, free entry with `allowCustom`, `separator`, `createOnBlur` and `maxItems`, like Bootstrap 6's editable combobox.
+- Chip input: uses Bootstrap 6's `.combobox-control` styles, since Bootstrap 6.0.0-alpha.2 dropped `.chip-input`.
+
 ## 6.0.0-alpha.14 - 2026-12-08
 
 - Calendar and datepicker: `todayButton` and `clearButton` show Today and Clear buttons below the dates, with labels in the calendar config.

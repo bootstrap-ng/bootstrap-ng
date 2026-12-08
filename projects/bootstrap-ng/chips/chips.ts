@@ -174,7 +174,7 @@ export function provideBsChipInputConfig(config: Partial<BsChipInputConfig>): Pr
       (paste)="onPaste($event)" />
   `,
   host: {
-    class: 'chip-input',
+    class: 'combobox-control',
     '[class]': 'themeClass()',
     '[class.disabled]': 'isDisabled()',
     '[attr.aria-label]': 'null',

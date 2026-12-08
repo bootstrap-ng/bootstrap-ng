@@ -1,0 +1,17 @@
+<div bsFormField>
+  <label bsFormLabel>Interests</label>
+  <div
+    bsComboboxInput
+    multiple
+    placeholder="Add an interest"
+    [menu]="interestMenu"
+    [(value)]="interests"></div>
+  <div bsComboboxMenu #interestMenu="bsComboboxMenu">
+    <button type="button" bsComboboxOption value="design">Design</button>
+    <button type="button" bsComboboxOption value="art,music">Art, music</button>
+    <button type="button" bsComboboxOption value="engineering">Engineering</button>
+    <button type="button" bsComboboxOption value="photography">Photography</button>
+    <button type="button" bsComboboxOption value="writing">Writing</button>
+  </div>
+</div>
+<p class="mt-3 mb-0 fg-3">Value: {{ interests() }}</p>

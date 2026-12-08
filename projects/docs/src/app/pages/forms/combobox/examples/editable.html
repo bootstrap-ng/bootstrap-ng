@@ -1,0 +1,17 @@
+<div bsFormField>
+  <label bsFormLabel>Language</label>
+  <div
+    bsComboboxInput
+    placeholder="Choose a language"
+    [menu]="languages"
+    [(value)]="language"></div>
+  <div bsComboboxMenu #languages="bsComboboxMenu">
+    <button type="button" bsComboboxOption value="en">English</button>
+    <button type="button" bsComboboxOption value="fr">French</button>
+    <button type="button" bsComboboxOption value="de">German</button>
+    <button type="button" bsComboboxOption value="ja">Japanese</button>
+    <button type="button" bsComboboxOption value="es">Spanish</button>
+    <div bsComboboxNoResults>No languages found</div>
+  </div>
+</div>
+<p class="mt-3 mb-0 fg-3">Value: {{ language() ?? 'none' }}</p>

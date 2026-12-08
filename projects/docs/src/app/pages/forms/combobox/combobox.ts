@@ -24,6 +24,18 @@ import { ComboboxMultipleExample } from './examples/multiple';
 import multipleHtml from './examples/multiple.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import multipleTs from './examples/multiple.ts' with { loader: 'text' };
+import { ComboboxEditableExample } from './examples/editable';
+import editableHtml from './examples/editable.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import editableTs from './examples/editable.ts' with { loader: 'text' };
+import { ComboboxChipsExample } from './examples/chips';
+import chipsHtml from './examples/chips.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import chipsTs from './examples/chips.ts' with { loader: 'text' };
+import { ComboboxFreeEntryExample } from './examples/free-entry';
+import freeEntryHtml from './examples/free-entry.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import freeEntryTs from './examples/free-entry.ts' with { loader: 'text' };
 import { ComboboxSizingExample } from './examples/sizing';
 import sizingHtml from './examples/sizing.html' with { loader: 'text' };
 import { ComboboxDisabledExample } from './examples/disabled';
@@ -33,7 +45,7 @@ import submissionHtml from './examples/submission.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Combobox',
-  lead: 'A select-like button with rich options, search and multiple selection, built on the menu.',
+  lead: 'A select-like button or an editable text field with rich options, search, multiple selection as chips and free entry, built on the menu.',
   bootstrapDocs: 'https://getbootstrap.com/docs/6.0/forms/combobox/',
   sections: [
     {
@@ -106,10 +118,37 @@ const PAGE: DocsPageData = {
       html: disabledHtml,
     },
     {
+      id: 'editable',
+      title: 'Editable',
+      description:
+        'Point a <code>bsComboboxInput</code> at the same kind of menu to get a text field that filters the options as you type, ignoring case and accents. <kbd>↓</kbd> and <kbd>↑</kbd> highlight an option while focus stays in the field, and <kbd>Enter</kbd> selects it. Typing alone selects nothing, and editing a selected value clears it until an option is selected again. The field’s label also names the list. Add a <code>bsComboboxNoResults</code> message for when nothing matches.',
+      example: ComboboxEditableExample,
+      html: editableHtml,
+      ts: editableTs,
+    },
+    {
+      id: 'multiple-selections-as-chips',
+      title: 'Multiple selections as chips',
+      description:
+        'With <code>multiple</code>, selected values show as chips in the field (Bootstrap’s <code>.combobox-control</code>), and choosing an option clears the typed text so you can search for the next. Each chip has a remove button. <kbd>Backspace</kbd> in the empty field moves to the last chip, <kbd>←</kbd> and <kbd>→</kbd> move between chips, <kbd>Shift</kbd> extends the selection, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd> selects them all, and <kbd>Backspace</kbd> or <kbd>Delete</kbd> removes the selected chips. Clicking a chip selects it, with <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> or <kbd>Shift</kbd> for several.',
+      example: ComboboxChipsExample,
+      html: chipsHtml,
+      ts: chipsTs,
+    },
+    {
+      id: 'free-entry-values',
+      title: 'Free-entry values',
+      description:
+        'Set <code>allowCustom</code> to accept text that matches no option: <kbd>Enter</kbd> adds it as a value. Text that matches an option’s label selects that option, and text that matches a selected value adds nothing. Set <code>separator</code> to split typed or pasted text into several values, <code>maxItems</code> to limit how many can be selected, and <code>createOnBlur</code> to add unfinished text when focus leaves the field. The menu is optional with <code>allowCustom</code>.',
+      example: ComboboxFreeEntryExample,
+      html: freeEntryHtml,
+      ts: freeEntryTs,
+    },
+    {
       id: 'form-submission',
       title: 'Form submission',
       description:
-        'Set <code>name</code> to submit the value with a native form: the combobox renders a hidden input, with values joined by commas when <code>multiple</code>.',
+        'Set <code>name</code> to submit the value with a native form: the combobox renders a hidden input, with values joined by commas when <code>multiple</code>. A <code>bsComboboxInput</code> renders one hidden input per value instead, like Bootstrap’s.',
       example: ComboboxSubmissionExample,
       html: submissionHtml,
     },
@@ -217,6 +256,169 @@ const PAGE: DocsPageData = {
       ],
     },
     {
+      name: 'BsComboboxInput',
+      selector: 'div[bsComboboxInput]',
+      exportAs: 'bsComboboxInput',
+      inputs: [
+        {
+          name: 'menu',
+          type: 'BsComboboxMenu | null',
+          default: 'null',
+          description: 'The menu of options. Optional with allowCustom.',
+        },
+        {
+          name: 'value',
+          type: 'unknown',
+          default: 'null',
+          description:
+            'Selected option value (or typed text with allowCustom), or an array with multiple. Supports [(value)].',
+        },
+        {
+          name: 'multiple',
+          type: 'boolean',
+          default: 'false',
+          description: 'Selects several values, shown as chips in the field.',
+        },
+        {
+          name: 'allowCustom',
+          type: 'boolean',
+          default: 'false',
+          description: 'Accepts typed text that matches no option as a value.',
+        },
+        {
+          name: 'separator',
+          type: 'string | null',
+          default: 'null',
+          description: 'Character that splits typed or pasted text into several values.',
+        },
+        {
+          name: 'createOnBlur',
+          type: 'boolean',
+          default: 'false',
+          description: 'With allowCustom, adds the typed text when focus leaves the field.',
+        },
+        {
+          name: 'maxItems',
+          type: 'number | null',
+          default: 'null',
+          description: 'Maximum number of values with multiple.',
+        },
+        {
+          name: 'placeholder',
+          type: 'string',
+          default: "''",
+          description: 'Placeholder of the field.',
+        },
+        {
+          name: 'name',
+          type: 'string | null',
+          default: 'null',
+          description:
+            'Name of hidden inputs that submit the value with a native form, one per value.',
+        },
+        {
+          name: 'size',
+          type: "'sm' | 'md' | 'lg'",
+          default: "'md'",
+          description: 'Size of the field without multiple.',
+        },
+        {
+          name: 'compareWith',
+          type: '(a, b) => boolean',
+          default: 'Object.is',
+          description: 'Compares option values with the value.',
+        },
+        {
+          name: 'removeLabel',
+          type: 'string',
+          default: "'Remove'",
+          description:
+            'Start of the chips’ remove buttons’ accessible names, followed by the label.',
+        },
+        {
+          name: 'selectedChipText',
+          type: 'string',
+          default: "'Selected for removal'",
+          description: 'Accessible description of chips selected for removal.',
+        },
+        {
+          name: 'inputId',
+          type: 'string | null',
+          default: 'null',
+          description: 'Id of the text field, for a <label for>. Generated when not set.',
+        },
+        {
+          name: 'aria-label',
+          type: 'string | null',
+          default: 'null',
+          description: 'Accessible name of the field, when it has no visible label.',
+        },
+        {
+          name: 'disabled',
+          type: 'boolean',
+          default: 'false',
+          description: 'Disables the control. Forms also disable it through the form control.',
+        },
+        {
+          name: 'validation',
+          type: "'auto' | 'valid' | 'invalid' | 'none'",
+          default: "'auto'",
+          description:
+            'Validation styles of the field. auto follows the bound Angular form control.',
+        },
+      ],
+      outputs: [
+        {
+          name: 'valueChange',
+          type: 'unknown',
+          description: 'Emits the value when the user selects, adds or removes a value.',
+        },
+      ],
+      methods: [
+        {
+          name: 'select(value)',
+          type: 'void',
+          description: 'Selects a value, or toggles it with multiple. Clears the typed text.',
+        },
+        {
+          name: 'add(value)',
+          type: 'boolean',
+          description:
+            'Adds a value. Returns false when it is already selected or the field is full.',
+        },
+        {
+          name: 'removeValue(value)',
+          type: 'boolean',
+          description: 'Removes a selected value. Returns false when it isn’t selected.',
+        },
+        {
+          name: 'clear()',
+          type: 'void',
+          description: 'Removes every value and the typed text.',
+        },
+        {
+          name: 'isSelected(value)',
+          type: 'boolean',
+          description: 'Whether a value is selected.',
+        },
+        {
+          name: 'focus()',
+          type: 'void',
+          description: 'Focuses the text field.',
+        },
+        {
+          name: 'show() / hide() / toggle()',
+          type: 'void',
+          description: 'Opens or closes the menu.',
+        },
+        {
+          name: 'isOpen()',
+          type: 'boolean',
+          description: 'Whether the menu is open.',
+        },
+      ],
+    },
+    {
       name: 'BsComboboxMenu',
       selector: '[bsComboboxMenu]',
       exportAs: 'bsComboboxMenu',
@@ -268,7 +470,7 @@ const PAGE: DocsPageData = {
           name: 'disabled',
           type: 'boolean',
           default: 'false',
-          description: 'Disables the option.',
+          description: 'Disables the option. Options also disable when a maxItems field is full.',
         },
       ],
       methods: [

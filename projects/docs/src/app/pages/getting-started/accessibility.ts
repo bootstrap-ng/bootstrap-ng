@@ -53,6 +53,11 @@ export default class Accessibility {
       keys: 'Up or Down opens the list, arrow keys move through the options, Enter or Space selects one and Escape closes the list. The list is a single Tab stop.',
     },
     {
+      name: 'Editable combobox',
+      path: '/forms/combobox',
+      keys: 'Typing filters the options. Up and Down highlight an option while focus stays in the field, Enter selects it and Escape closes the list. With chips, Backspace in the empty field moves to the last chip, Left and Right move between chips (Shift extends the selection), Ctrl/Cmd+A selects them all and Backspace or Delete removes the selected ones.',
+    },
+    {
       name: 'Datepicker',
       path: '/forms/datepicker',
       keys: 'Arrow keys move by day and week, Home and End go to the start and end of the week, Page Up and Page Down change the month, and Escape closes the calendar.',

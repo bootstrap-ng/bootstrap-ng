@@ -12,6 +12,7 @@ import { BsCloseButton } from 'bootstrap-ng/close-button';
 import { BS_COLLAPSE } from 'bootstrap-ng/collapse';
 import {
   BsCombobox,
+  BsComboboxInput,
   BsComboboxMenu,
   BsComboboxNoResults,
   BsComboboxOption,
@@ -90,6 +91,7 @@ export const BS_FORMS = [
   BsChipDismiss,
   BsChipInput,
   BsCombobox,
+  BsComboboxInput,
   BsComboboxMenu,
   BsComboboxOption,
   BsComboboxSearch,
