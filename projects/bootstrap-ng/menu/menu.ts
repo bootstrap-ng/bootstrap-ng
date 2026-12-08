@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  numberAttribute,
   OnDestroy,
   output,
   Provider,
@@ -15,18 +16,37 @@ import {
   untracked,
 } from '@angular/core';
 import {
+  adjacentTabbable,
   autoPosition,
   containsFloating,
   BsPlacement,
   BsPositionStrategy,
   configToken,
   provideConfig,
+  tabbables,
   uniqueId,
   waitForTransition,
 } from 'bootstrap-ng/util';
 
 const ITEM_SELECTOR = '.menu-item:not(.disabled):not(:disabled)';
-const SUBMENU_CLOSE_DELAY = 100;
+
+/**
+ * How far the menu sits from its toggle: a distance in pixels, or `[skidding, distance]`
+ * like Bootstrap's `offset`, where skidding moves it along the toggle.
+ */
+export type BsMenuOffset = number | readonly [skidding: number, distance: number];
+
+/** What opens a submenu: `'click'` (and keyboard), `'hover'` (and keyboard), or `'both'`. */
+export type BsSubmenuTrigger = 'click' | 'hover' | 'both';
+
+/** Parses `offset="0,8"` and `offset="8"` attributes into a `BsMenuOffset`. */
+function parseOffset(value: BsMenuOffset | string): BsMenuOffset {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const [first = 0, second] = value.split(',').map((part) => Number.parseFloat(part) || 0);
+  return second === undefined ? first : [first, second];
+}
 
 /** Visible, enabled items of `menu`, leaving out the items of its submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
@@ -48,7 +68,18 @@ export interface BsMenuConfig {
    * `'outside'` clicks outside it, `false` none (use the toggle, Escape or `hide()`).
    */
   autoClose: boolean | 'inside' | 'outside';
-  /** Opens the submenu on hover as well as on click and keyboard. */
+  /** How far the menu sits from its toggle: pixels, or `[skidding, distance]`. */
+  offset: BsMenuOffset;
+  /**
+   * Where the menu is attached while it is open: `false` leaves it in place, `true` or
+   * `'body'` moves it to the end of `<body>`, and a CSS selector or element moves it there.
+   */
+  container: boolean | string | HTMLElement;
+  /** What opens submenus: `'click'`, `'hover'` or `'both'`. Keyboard always works. */
+  submenuTrigger: BsSubmenuTrigger;
+  /** Milliseconds a hovered submenu stays open after the pointer leaves it. */
+  submenuDelay: number;
+  /** `false` opens submenus only on click and keyboard, like `submenuTrigger: 'click'`. */
   hover: boolean;
 }
 
@@ -112,6 +143,23 @@ export class BsMenu implements OnDestroy {
    * `'outside'` clicks outside it, `false` none (use the toggle, Escape or `hide()`).
    */
   readonly autoClose = input<boolean | 'inside' | 'outside'>(this.config.autoClose ?? true);
+  /**
+   * How far the menu sits from its toggle: a distance in pixels, or `[skidding, distance]`
+   * where skidding moves it along the toggle. Takes `offset="0,8"` as an attribute too.
+   */
+  readonly offset = input<BsMenuOffset, BsMenuOffset | string>(this.config.offset ?? 2, {
+    transform: parseOffset,
+  });
+  /**
+   * Where the menu is attached while it is open, so an ancestor with `overflow: hidden`
+   * can't clip it: `true` or `'body'` for the end of `<body>`, or a CSS selector or element.
+   * `false` leaves it in place. It returns to its place once it has closed.
+   */
+  readonly container = input<boolean | string | HTMLElement>(this.config.container ?? false);
+  /** What opens its submenus: `'click'`, `'hover'` or `'both'`. Keyboard always works. */
+  readonly submenuTrigger = input<BsSubmenuTrigger>(this.config.submenuTrigger ?? 'both');
+  /** Milliseconds a hovered submenu stays open after the pointer leaves it. */
+  readonly submenuDelay = input(this.config.submenuDelay ?? 100, { transform: numberAttribute });
   /** Element id, used for `aria-controls` on the toggle. Generated when not set. */
   readonly id = input(uniqueId('bs-menu'));
 
@@ -123,6 +171,10 @@ export class BsMenu implements OnDestroy {
   private toggleElement: HTMLElement | null = null;
   private stopPositioning: (() => void) | undefined;
   private pendingFocus: FocusTarget | null = null;
+  /** Marks the menu's place while it is moved to its `container`. */
+  private placeholder: Comment | null = null;
+  /** Attributes set on the moved menu to keep its inherited direction and theme, with their old values. */
+  private movedAttributes: [name: string, value: string | null][] = [];
 
   /** Where the current press started, to tell a drag out of the menu from a click. */
   private pressTarget: EventTarget | null = null;
@@ -195,6 +247,7 @@ export class BsMenu implements OnDestroy {
       }
       rendered = open;
       if (open) {
+        this.moveToContainer();
         this.startPositioning();
         this.document.addEventListener('pointerdown', this.onDocumentPointerdown, true);
         this.document.addEventListener('click', this.onDocumentClick);
@@ -215,6 +268,7 @@ export class BsMenu implements OnDestroy {
         } else {
           this.stopPositioning?.();
           this.stopPositioning = undefined;
+          this.restoreFromContainer();
           this.hidden.emit();
         }
       });
@@ -249,6 +303,26 @@ export class BsMenu implements OnDestroy {
   ngOnDestroy(): void {
     this.removeDocumentListeners();
     this.stopPositioning?.();
+    if (this.placeholder) {
+      // Angular removed the menu's view, which no longer holds the moved menu.
+      this.placeholder.remove();
+      this.placeholder = null;
+      this.element.remove();
+    }
+  }
+
+  /**
+   * @internal Called by `bsMenuToggle` on Tab. A menu moved to its `container` sits
+   * elsewhere in the page, so Tab from the toggle moves into it, as if it followed the
+   * toggle. Returns whether it took focus.
+   */
+  focusFromToggle(): boolean {
+    if (!this.placeholder || !this.isOpen()) {
+      return false;
+    }
+    const first = tabbables(this.element)[0];
+    first?.focus();
+    return !!first;
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -258,6 +332,10 @@ export class BsMenu implements OnDestroy {
       event.stopPropagation();
       this.hide();
       this.toggleElement?.focus();
+      return;
+    }
+    if (event.key === 'Tab') {
+      this.onTab(event);
       return;
     }
     // Leave arrow keys to text fields inside the menu.
@@ -299,17 +377,102 @@ export class BsMenu implements OnDestroy {
     (which === 'first' ? items[0] : items.at(-1))?.focus();
   }
 
+  /** Tab and Shift+Tab at the edges of a moved menu continue from its toggle. */
+  private onTab(event: KeyboardEvent): void {
+    const toggle = this.toggleElement;
+    if (!this.placeholder || !toggle) {
+      return;
+    }
+    const items = tabbables(this.element);
+    let next: HTMLElement | null = null;
+    if (event.shiftKey && event.target === items.at(0)) {
+      next = toggle;
+    } else if (!event.shiftKey && event.target === items.at(-1)) {
+      next = adjacentTabbable(toggle, false, [this.element]);
+    }
+    if (next) {
+      event.preventDefault();
+      next.focus();
+    }
+  }
+
   private startPositioning(): void {
     if (!this.toggleElement || this.stopPositioning) {
       return;
     }
-    this.stopPositioning = autoPosition(this.toggleElement, this.element, () => ({
-      placement: this.placement(),
-      offset: 2,
-      strategy: this.strategy(),
-      // A scrolling menu would clip its submenus, so menus with submenus keep their height.
-      fitHeight: !this.element.querySelector('.submenu'),
-    }));
+    this.stopPositioning = autoPosition(this.toggleElement, this.element, () => {
+      const offset = this.offset();
+      return {
+        placement: this.placement(),
+        offset: typeof offset === 'number' ? offset : { crossAxis: offset[0], mainAxis: offset[1] },
+        strategy: this.strategy(),
+        // A scrolling menu would clip its submenus, so menus with submenus keep their height.
+        fitHeight: !this.element.querySelector('.submenu'),
+        // A moved menu would stay on screen when its toggle is hidden.
+        onReferenceHidden: () => {
+          if (this.placeholder) {
+            this.hide();
+          }
+        },
+      };
+    });
+  }
+
+  private containerElement(): HTMLElement | null {
+    const container = this.container();
+    // Static attributes arrive as strings: `container`, `container="true"`, `container="false"`.
+    if (container === false || container === 'false') {
+      return null;
+    }
+    if (container === true || container === '' || container === 'true' || container === 'body') {
+      return this.document.body;
+    }
+    return typeof container === 'string'
+      ? this.document.querySelector<HTMLElement>(container)
+      : container;
+  }
+
+  private moveToContainer(): void {
+    const container = this.containerElement();
+    if (!container || this.element.parentElement === container) {
+      return;
+    }
+    const direction = getComputedStyle(this.element).direction;
+    const theme = this.element.closest('[data-bs-theme]')?.getAttribute('data-bs-theme') ?? null;
+    if (!this.placeholder) {
+      this.placeholder = this.document.createComment('bsMenu');
+      this.element.before(this.placeholder);
+    }
+    container.append(this.element);
+    // Keep the text direction and color theme the menu had in its place.
+    if (getComputedStyle(this.element).direction !== direction) {
+      this.setMovedAttribute('dir', direction);
+    }
+    const movedTheme = this.element.closest('[data-bs-theme]')?.getAttribute('data-bs-theme');
+    if (movedTheme !== theme) {
+      // With no theme around it, the menu was light, Bootstrap's default.
+      this.setMovedAttribute('data-bs-theme', theme ?? 'light');
+    }
+  }
+
+  private setMovedAttribute(name: string, value: string): void {
+    this.movedAttributes.push([name, this.element.getAttribute(name)]);
+    this.element.setAttribute(name, value);
+  }
+
+  private restoreFromContainer(): void {
+    if (this.placeholder) {
+      this.placeholder.replaceWith(this.element);
+      this.placeholder = null;
+    }
+    for (const [name, value] of this.movedAttributes) {
+      if (value === null) {
+        this.element.removeAttribute(name);
+      } else {
+        this.element.setAttribute(name, value);
+      }
+    }
+    this.movedAttributes = [];
   }
 
   private removeDocumentListeners(): void {
@@ -390,6 +553,11 @@ export class BsMenuToggle {
           this.menu().hide();
         }
         break;
+      case 'Tab':
+        if (!event.shiftKey && this.menu().focusFromToggle()) {
+          event.preventDefault();
+        }
+        break;
     }
   }
 }
@@ -400,8 +568,9 @@ const topLevelSubmenus = new WeakMap<object, Set<BsSubmenu>>();
 
 /**
  * Nested menu inside a `bsMenu`. Put it on a wrapper holding a `.menu-item` trigger
- * followed by a `.menu` of items. The submenu opens on hover, on click, and with the
- * arrow key that points into it, and can be nested again.
+ * followed by a `.menu` of items. The submenu opens on hover and on click (set the menu's
+ * `submenuTrigger` to choose), and with the arrow key that points into it, and can be
+ * nested again.
  *
  * ```html
  * <div bsSubmenu>
@@ -432,7 +601,10 @@ export class BsSubmenu implements OnDestroy {
   private readonly openState = signal(false);
   /** Whether the submenu is open. */
   readonly isOpen = this.openState.asReadonly();
-  /** Opens the submenu on hover as well as on click and keyboard. */
+  /**
+   * `false` opens this submenu only on click and keyboard, whatever the menu's
+   * `submenuTrigger`.
+   */
   readonly hover = input(this.config.hover ?? true, { transform: booleanAttribute });
 
   private readonly children = new Set<BsSubmenu>();
@@ -511,6 +683,9 @@ export class BsSubmenu implements OnDestroy {
 
   protected onClick(event: MouseEvent): void {
     if (this.isTriggerEvent(event)) {
+      if (this.openMode() === 'hover') {
+        return;
+      }
       if (this.openedByHover) {
         // A tap sends mouseover right before click, and a mouse click follows a hover.
         this.openedByHover = false;
@@ -523,7 +698,7 @@ export class BsSubmenu implements OnDestroy {
   }
 
   protected onMouseover(event: MouseEvent): void {
-    if (!this.hover()) {
+    if (this.openMode() === 'click') {
       return;
     }
     clearTimeout(this.closeTimer);
@@ -534,11 +709,20 @@ export class BsSubmenu implements OnDestroy {
   }
 
   protected scheduleClose(): void {
-    if (!this.hover()) {
+    if (this.openMode() === 'click') {
       return;
     }
     clearTimeout(this.closeTimer);
-    this.closeTimer = setTimeout(() => this.close(), SUBMENU_CLOSE_DELAY);
+    const delay = this.rootMenu?.submenuDelay() ?? this.config.submenuDelay ?? 100;
+    this.closeTimer = setTimeout(() => this.close(), delay);
+  }
+
+  /** What opens this submenu, from the menu's `submenuTrigger` and this `hover` input. */
+  private openMode(): BsSubmenuTrigger {
+    if (!this.hover()) {
+      return 'click';
+    }
+    return this.rootMenu?.submenuTrigger() ?? this.config.submenuTrigger ?? 'both';
   }
 
   protected onKeydown(event: KeyboardEvent): void {

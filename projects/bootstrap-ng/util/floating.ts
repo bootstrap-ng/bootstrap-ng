@@ -27,8 +27,11 @@ export function resolvePlacement(placement: BsPlacement, element: Element): Plac
 
 export interface FloatingOptions {
   placement: BsPlacement;
-  /** Distance from the trigger, in pixels. */
-  offset: number;
+  /**
+   * Distance from the trigger, in pixels, or `mainAxis` (distance) and `crossAxis`
+   * (shift along the trigger).
+   */
+  offset: number | { mainAxis?: number; crossAxis?: number };
   fallbackPlacements?: BsPlacement[];
   /** Arrow element, positioned along the edge the floating element faces. */
   arrow?: HTMLElement | null;

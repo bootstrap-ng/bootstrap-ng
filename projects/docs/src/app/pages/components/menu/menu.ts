@@ -2,12 +2,18 @@ import { Component } from '@angular/core';
 import { DocsPage, DocsPageData } from '../../../shared/page';
 import { MenuBasicExample } from './examples/basic';
 import basicHtml from './examples/basic.html' with { loader: 'text' };
+import { MenuContainerExample } from './examples/container';
+import containerHtml from './examples/container.html' with { loader: 'text' };
 import { MenuContentExample } from './examples/content';
 import contentHtml from './examples/content.html' with { loader: 'text' };
 import { MenuOptionsExample } from './examples/options';
 import optionsHtml from './examples/options.html' with { loader: 'text' };
 import { MenuSubmenusExample } from './examples/submenus';
 import submenusHtml from './examples/submenus.html' with { loader: 'text' };
+import { MenuSubmenuTriggerExample } from './examples/submenu-trigger';
+import submenuTriggerHtml from './examples/submenu-trigger.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import submenuTriggerTs from './examples/submenu-trigger.ts' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Menu',
@@ -39,12 +45,29 @@ const PAGE: DocsPageData = {
       html: optionsHtml,
     },
     {
+      id: 'offset-and-container',
+      title: 'Offset and container',
+      description:
+        'A menu inside an element with <code>overflow: hidden</code> is cut off at its edge. Set <code>container="body"</code> to move the menu to the end of <code>&lt;body&gt;</code> while it is open, or pass a CSS selector or element; it returns to its place once it has closed. <code>offset</code> sets the distance from the toggle in pixels, or <code>[skidding, distance]</code> (<code>offset="16,12"</code> as an attribute) to also move it along the toggle.',
+      example: MenuContainerExample,
+      html: containerHtml,
+    },
+    {
       id: 'submenus',
       title: 'Submenus',
       description:
-        'Wrap a <code>.menu-item</code> trigger and a nested <code>.menu</code> in an element with <code>bsSubmenu</code>. Submenus open on hover or click, and with ArrowRight (ArrowLeft in right-to-left pages); ArrowLeft or Escape closes them and returns focus to the trigger. They can be nested, and flip to the other side when there is no room. Set <code>[hover]="false"</code> to open a submenu only on click and keyboard.',
+        'Wrap a <code>.menu-item</code> trigger and a nested <code>.menu</code> in an element with <code>bsSubmenu</code>. Submenus open on hover or click, and with ArrowRight (ArrowLeft in right-to-left pages); ArrowLeft or Escape closes them and returns focus to the trigger. They can be nested, and flip to the other side when there is no room.',
       example: MenuSubmenusExample,
       html: submenusHtml,
+    },
+    {
+      id: 'submenu-trigger',
+      title: 'Submenu trigger',
+      description:
+        "Set <code>submenuTrigger</code> on the menu to open its submenus on <code>'click'</code>, <code>'hover'</code> or <code>'both'</code> (the default). The keyboard opens them in every mode. A hovered submenu stays open for <code>submenuDelay</code> milliseconds (100 by default) after the pointer leaves it, so moving the pointer diagonally towards it doesn’t close it. <code>[hover]=\"false\"</code> on a <code>bsSubmenu</code> makes just that submenu open on click.",
+      example: MenuSubmenuTriggerExample,
+      html: submenuTriggerHtml,
+      ts: submenuTriggerTs,
     },
   ],
   api: [
@@ -76,6 +99,32 @@ const PAGE: DocsPageData = {
           type: "boolean | 'inside' | 'outside'",
           default: 'true',
           description: 'Which clicks close the menu.',
+        },
+        {
+          name: 'offset',
+          type: 'number | [skidding, distance]',
+          default: '2',
+          description:
+            "Distance from the toggle in pixels, or [skidding, distance] to also move it along the toggle. Takes '16,12' as an attribute.",
+        },
+        {
+          name: 'container',
+          type: 'boolean | string | HTMLElement',
+          default: 'false',
+          description:
+            "Where the menu is attached while open: true or 'body' for the end of the page body, or a CSS selector or element. It returns to its place once closed.",
+        },
+        {
+          name: 'submenuTrigger',
+          type: "'click' | 'hover' | 'both'",
+          default: "'both'",
+          description: 'What opens its submenus. The keyboard works in every mode.',
+        },
+        {
+          name: 'submenuDelay',
+          type: 'number',
+          default: '100',
+          description: 'Milliseconds a hovered submenu stays open after the pointer leaves it.',
         },
         {
           name: 'id',
@@ -125,7 +174,8 @@ const PAGE: DocsPageData = {
           name: 'hover',
           type: 'boolean',
           default: 'true',
-          description: 'Opens the submenu on hover as well as on click and keyboard.',
+          description:
+            "false opens this submenu only on click and keyboard, whatever the menu's submenuTrigger.",
         },
       ],
       methods: [

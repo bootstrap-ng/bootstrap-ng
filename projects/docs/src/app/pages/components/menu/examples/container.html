@@ -1,0 +1,22 @@
+<div class="position-relative overflow-hidden border rounded p-3 d-flex flex-wrap gap-2">
+  <button type="button" bsButton theme="secondary" [bsMenuToggle]="clipped">Clipped</button>
+  <div bsMenu #clipped="bsMenu">
+    <button type="button" class="menu-item">Action</button>
+    <button type="button" class="menu-item">Another action</button>
+    <button type="button" class="menu-item">Something else</button>
+  </div>
+
+  <button type="button" bsButton theme="secondary" [bsMenuToggle]="inBody">Rendered in body</button>
+  <div bsMenu #inBody="bsMenu" container="body">
+    <button type="button" class="menu-item">Action</button>
+    <button type="button" class="menu-item">Another action</button>
+    <button type="button" class="menu-item">Something else</button>
+  </div>
+
+  <button type="button" bsButton theme="secondary" [bsMenuToggle]="offset">Offset 16, 12</button>
+  <div bsMenu #offset="bsMenu" container="body" offset="16,12">
+    <button type="button" class="menu-item">Action</button>
+    <button type="button" class="menu-item">Another action</button>
+    <button type="button" class="menu-item">Something else</button>
+  </div>
+</div>
