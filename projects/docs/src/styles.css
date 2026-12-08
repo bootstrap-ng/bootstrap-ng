@@ -54,3 +54,17 @@ docs-code .shiki span {
   max-width: 100%;
   resize: horizontal;
 }
+
+/* Lighter placeholders than Bootstrap's `fg-3`, mixed toward `fg-4` only as far as keeps 4.5:1
+contrast (WCAG AA) on the control background: about 4.6:1 in light mode and 4.5:1 in dark mode. */
+.form-control,
+.form-control-plaintext {
+  --bs-control-placeholder-color: light-dark(
+    color-mix(in oklch, var(--bs-gray-500) 60%, var(--bs-gray-600)),
+    color-mix(in oklch, var(--bs-gray-600) 25%, var(--bs-gray-500))
+  );
+}
+
+.form-ghost::placeholder {
+  color: var(--bs-control-placeholder-color, var(--bs-fg-3));
+}
