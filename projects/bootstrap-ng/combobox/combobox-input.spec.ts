@@ -1,0 +1,492 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { BsFormField, BsFormLabel } from 'bootstrap-ng/forms';
+import { BsComboboxMenu, BsComboboxNoResults, BsComboboxOption } from './combobox';
+import { BsComboboxInput } from './combobox-input';
+
+const IMPORTS = [
+  ReactiveFormsModule,
+  BsComboboxInput,
+  BsComboboxMenu,
+  BsComboboxOption,
+  BsComboboxNoResults,
+  BsFormField,
+  BsFormLabel,
+];
+
+@Component({
+  imports: IMPORTS,
+  template: `
+    <div bsFormField>
+      <label bsFormLabel>Language</label>
+      <div
+        bsComboboxInput
+        name="language"
+        placeholder="Choose a language"
+        [menu]="menu"
+        [multiple]="multiple()"
+        [allowCustom]="allowCustom()"
+        [createOnBlur]="createOnBlur()"
+        [separator]="separator()"
+        [maxItems]="maxItems()"
+        [formControl]="language"></div>
+      <div bsComboboxMenu #menu="bsComboboxMenu">
+        <button bsComboboxOption value="en">English</button>
+        <button bsComboboxOption value="fr">French</button>
+        <button bsComboboxOption value="ja">Japanese</button>
+        <button bsComboboxOption value="de" disabled>German</button>
+        <div bsComboboxNoResults>No results</div>
+      </div>
+    </div>
+    <button type="button" id="outside">Outside</button>
+  `,
+})
+class Host {
+  readonly multiple = signal(false);
+  readonly allowCustom = signal(false);
+  readonly createOnBlur = signal(false);
+  readonly separator = signal<string | null>(null);
+  readonly maxItems = signal<number | null>(null);
+  language = new FormControl<unknown>(null);
+}
+
+function key(target: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe('BsComboboxInput', () => {
+  interface Setup {
+    multiple?: boolean;
+    allowCustom?: boolean;
+    createOnBlur?: boolean;
+    separator?: string;
+    maxItems?: number;
+  }
+
+  async function setup(init: Setup = {}) {
+    const fixture = TestBed.createComponent(Host);
+    const host = fixture.componentInstance;
+    if (init.multiple) {
+      host.multiple.set(true);
+      host.language.setValue([]);
+    }
+    host.allowCustom.set(!!init.allowCustom);
+    host.createOnBlur.set(!!init.createOnBlur);
+    host.separator.set(init.separator ?? null);
+    host.maxItems.set(init.maxItems ?? null);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const field = root.querySelector<HTMLElement>('[bsComboboxInput]')!;
+    const input = field.querySelector<HTMLInputElement>('input.combobox-input')!;
+    const menu = root.querySelector<HTMLElement>('[bsComboboxMenu]')!;
+    const options = Array.from(menu.querySelectorAll<HTMLButtonElement>('[bsComboboxOption]'));
+    const type = async (text: string) => {
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+    };
+    const press = async (target: Element, name: string, init: KeyboardEventInit = {}) => {
+      const event = key(target, name, init);
+      await fixture.whenStable();
+      return event;
+    };
+    const chips = () => Array.from(field.querySelectorAll<HTMLElement>('.chip'));
+    return { fixture, host, root, field, input, menu, options, type, press, chips };
+  }
+
+  it('renders Bootstrap’s editable combobox markup', async () => {
+    const { field, input, menu, root } = await setup();
+    expect(field.classList).toContain('combobox');
+    expect(input.className).toContain('form-control');
+    expect(input.getAttribute('role')).toBe('combobox');
+    expect(input.getAttribute('aria-autocomplete')).toBe('list');
+    expect(input.getAttribute('autocomplete')).toBe('off');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(input.placeholder).toBe('Choose a language');
+    const listbox = menu.querySelector('[role="listbox"]')!;
+    expect(input.getAttribute('aria-controls')).toBe(listbox.id);
+    const label = root.querySelector('label')!;
+    expect(label.htmlFor).toBe(input.id);
+    expect(listbox.getAttribute('aria-labelledby')).toBe(label.id);
+  });
+
+  it('filters the options as you type without selecting one', async () => {
+    const { input, menu, options, type, host } = await setup();
+    await type('fre');
+    expect(menu.classList).toContain('show');
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(options.map((o) => o.classList.contains('d-none'))).toEqual([true, false, true, true]);
+    expect(host.language.value).toBeNull();
+
+    await type('zz');
+    expect(menu.querySelector('[bsComboboxNoResults]')!.classList).not.toContain('d-none');
+  });
+
+  it('highlights options with the arrow keys and selects with Enter', async () => {
+    const { input, menu, options, press, host } = await setup();
+    input.focus();
+    await press(input, 'ArrowDown');
+    expect(menu.classList).toContain('show');
+    expect(options[0].classList).toContain('active');
+    expect(input.getAttribute('aria-activedescendant')).toBe(options[0].id);
+    expect(document.activeElement).toBe(input);
+
+    await press(input, 'ArrowDown');
+    await press(input, 'ArrowDown');
+    // The disabled option is skipped and the highlight wraps.
+    await press(input, 'ArrowDown');
+    expect(options[0].classList).toContain('active');
+    await press(input, 'ArrowUp');
+    expect(options[2].classList).toContain('active');
+
+    const enter = await press(input, 'Enter');
+    expect(enter.defaultPrevented).toBe(true);
+    expect(host.language.value).toBe('ja');
+    expect(input.value).toBe('Japanese');
+    expect(menu.classList).not.toContain('show');
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+
+    // Reopening highlights the selected option.
+    await press(input, 'ArrowDown');
+    expect(options[2].classList).toContain('active');
+  });
+
+  it('selects an option on click and keeps focus in the field', async () => {
+    const { input, options, fixture, host } = await setup();
+    input.focus();
+    input.click();
+    await fixture.whenStable();
+    const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    options[1].dispatchEvent(mousedown);
+    expect(mousedown.defaultPrevented).toBe(true);
+    options[1].click();
+    await fixture.whenStable();
+    expect(host.language.value).toBe('fr');
+    expect(input.value).toBe('French');
+    expect(options[1].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('clears a selected value when it is edited', async () => {
+    const { input, type, press, host, fixture } = await setup();
+    host.language.setValue('en');
+    await fixture.whenStable();
+    expect(input.value).toBe('English');
+    await type('Eng');
+    expect(host.language.value).toBeNull();
+
+    // Escape closes the menu, then drops the typed text.
+    await press(input, 'Escape');
+    expect(input.value).toBe('Eng');
+    await press(input, 'Escape');
+    expect(input.value).toBe('');
+  });
+
+  it('commits a typed option label with Enter only with allowCustom', async () => {
+    const { input, type, press, host } = await setup();
+    await type('french');
+    await press(input, 'Enter');
+    expect(host.language.value).toBeNull();
+
+    host.allowCustom.set(true);
+    await type('french');
+    await press(input, 'Enter');
+    expect(host.language.value).toBe('fr');
+    await type('Klingon');
+    await press(input, 'Enter');
+    expect(host.language.value).toBe('Klingon');
+    expect(input.value).toBe('Klingon');
+  });
+
+  it('forgets unfinished text and marks the control touched when focus leaves', async () => {
+    const { root, type, host, fixture } = await setup();
+    await type('Fre');
+    expect(host.language.touched).toBe(false);
+    root.querySelector<HTMLButtonElement>('#outside')!.focus();
+    await fixture.whenStable();
+    expect(host.language.touched).toBe(true);
+    expect(host.language.value).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('.combobox-input')!.value).toBe('');
+  });
+
+  it('submits the value with a native form', async () => {
+    const { field, host, fixture } = await setup();
+    host.language.setValue('ja');
+    await fixture.whenStable();
+    const hidden = Array.from(field.querySelectorAll<HTMLInputElement>('input[type="hidden"]'));
+    expect(hidden.map((i) => [i.name, i.value])).toEqual([['language', 'ja']]);
+  });
+
+  it('follows the form control’s disabled state', async () => {
+    const { field, input, host, fixture } = await setup();
+    host.language.disable();
+    await fixture.whenStable();
+    expect(input.disabled).toBe(true);
+    expect(field.classList).toContain('disabled');
+  });
+
+  describe('multiple', () => {
+    it('shows selected values as chips and keeps the menu open', async () => {
+      const { field, input, menu, options, press, chips, host } = await setup({ multiple: true });
+      expect(field.classList).toContain('combobox-control');
+      expect(input.className).toContain('form-ghost');
+      expect(menu.querySelector('[role="listbox"]')!.getAttribute('aria-multiselectable')).toBe(
+        'true',
+      );
+
+      input.focus();
+      await press(input, 'ArrowDown');
+      await press(input, 'Enter');
+      await press(input, 'ArrowDown');
+      await press(input, 'Enter');
+      expect(host.language.value).toEqual(['en', 'fr']);
+      expect(menu.classList).toContain('show');
+      expect(chips().map((c) => c.textContent.trim())).toEqual(['English', 'French']);
+      expect(chips()[0].getAttribute('role')).toBe('group');
+      expect(chips()[0].getAttribute('aria-label')).toBe('English');
+      expect(chips()[0].querySelector('button')!.getAttribute('aria-label')).toBe('Remove English');
+      expect(options[0].getAttribute('aria-selected')).toBe('true');
+
+      // Choosing a selected option again removes it.
+      options[0].click();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(host.language.value).toEqual(['fr']);
+    });
+
+    it('clears the typed text after a selection', async () => {
+      const { input, type, press, host } = await setup({ multiple: true });
+      await type('jap');
+      await press(input, 'ArrowDown');
+      await press(input, 'Enter');
+      expect(host.language.value).toEqual(['ja']);
+      expect(input.value).toBe('');
+    });
+
+    it('removes chips from the keyboard', async () => {
+      const { input, press, chips, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr', 'ja']);
+      await fixture.whenStable();
+      input.focus();
+
+      await press(input, 'Backspace');
+      expect(document.activeElement).toBe(chips()[2]);
+      expect(chips()[2].classList).toContain('active');
+      expect(chips()[2].getAttribute('aria-description')).toBe('Selected for removal');
+
+      await press(chips()[2], 'ArrowLeft', { shiftKey: true });
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([false, true, true]);
+
+      await press(chips()[1], 'Delete');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(host.language.value).toEqual(['en']);
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('selects every chip with Ctrl+A and returns to the field with End', async () => {
+      const { input, press, chips, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr']);
+      await fixture.whenStable();
+      input.focus();
+      await press(input, 'a', { ctrlKey: true });
+      expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
+      expect(document.activeElement).toBe(chips()[0]);
+
+      await press(chips()[0], 'Home');
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([true, false]);
+      await press(chips()[0], 'End', { shiftKey: true });
+      expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
+      await press(chips()[1], 'End');
+      expect(document.activeElement).toBe(input);
+      expect(chips().some((c) => c.classList.contains('active'))).toBe(false);
+    });
+
+    it('moves between chips with the arrow keys and back to the field', async () => {
+      const { input, press, chips, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr', 'ja']);
+      await fixture.whenStable();
+      input.focus();
+      await press(input, 'ArrowLeft');
+      expect(document.activeElement).toBe(chips()[2]);
+      await press(chips()[2], 'ArrowLeft');
+      await press(chips()[1], 'ArrowLeft');
+      await press(chips()[0], 'ArrowLeft');
+      expect(document.activeElement).toBe(chips()[0]);
+      await press(chips()[0], 'ArrowRight');
+      expect(document.activeElement).toBe(chips()[1]);
+      await press(chips()[1], 'a', { metaKey: true });
+      expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
+      await press(chips()[1], 'Escape');
+      expect(document.activeElement).toBe(input);
+
+      // Backspace removes the clicked chip and selects the one that takes its place.
+      chips()[0].click();
+      await fixture.whenStable();
+      await press(chips()[0], 'Backspace');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(host.language.value).toEqual(['fr', 'ja']);
+      expect(document.activeElement).toBe(chips()[0]);
+    });
+
+    it('selects, adds, removes and clears values from code', async () => {
+      const { fixture, host } = await setup({ multiple: true });
+      const combobox = fixture.debugElement
+        .query(
+          (el) =>
+            el.nativeElement instanceof HTMLElement &&
+            el.nativeElement.matches('[bsComboboxInput]'),
+        )
+        .injector.get(BsComboboxInput);
+      expect(combobox.add('en')).toBe(true);
+      expect(combobox.add('en')).toBe(false);
+      combobox.select('fr');
+      combobox.select('en');
+      expect(host.language.value).toEqual(['fr']);
+      expect(combobox.removeValue('ja')).toBe(false);
+      expect(combobox.removeValue('fr')).toBe(true);
+      combobox.select('ja');
+      combobox.clear();
+      expect(host.language.value).toEqual([]);
+
+      combobox.toggle();
+      await fixture.whenStable();
+      expect(combobox.isOpen()).toBe(true);
+      combobox.toggle();
+      await fixture.whenStable();
+      expect(combobox.isOpen()).toBe(false);
+    });
+
+    it('removes a chip with its button', async () => {
+      const { chips, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr']);
+      await fixture.whenStable();
+      chips()[0].querySelector('button')!.click();
+      await fixture.whenStable();
+      expect(host.language.value).toEqual(['fr']);
+    });
+
+    it('highlights chips with the pointer', async () => {
+      const { chips, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr', 'ja']);
+      await fixture.whenStable();
+      chips()[0].click();
+      await fixture.whenStable();
+      chips()[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+      await fixture.whenStable();
+      expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
+      chips()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      await fixture.whenStable();
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([true, false, true]);
+    });
+
+    it('submits one hidden input per value', async () => {
+      const { field, host, fixture } = await setup({ multiple: true });
+      host.language.setValue(['en', 'ja']);
+      await fixture.whenStable();
+      const hidden = Array.from(field.querySelectorAll<HTMLInputElement>('input[type="hidden"]'));
+      expect(hidden.map((i) => i.value)).toEqual(['en', 'ja']);
+    });
+
+    it('limits the number of values with maxItems', async () => {
+      const { input, options, press, host, fixture } = await setup({
+        multiple: true,
+        maxItems: 2,
+      });
+      host.language.setValue(['en', 'fr']);
+      await fixture.whenStable();
+      expect(options[2].disabled).toBe(true);
+      expect(options[0].disabled).toBe(false);
+      input.focus();
+      await press(input, 'ArrowDown');
+      await press(input, 'ArrowDown');
+      await press(input, 'ArrowDown');
+      expect(options[2].classList).not.toContain('active');
+    });
+
+    it('accepts free entry split by the separator', async () => {
+      const { input, type, press, host, chips } = await setup({
+        multiple: true,
+        allowCustom: true,
+        separator: ',',
+      });
+      await type('design, french,');
+      expect(host.language.value).toEqual(['design', 'fr']);
+      expect(input.value).toBe('');
+      await type('music');
+      await press(input, 'Enter');
+      expect(host.language.value).toEqual(['design', 'fr', 'music']);
+      // Repeated text reuses the existing value.
+      await type('Design');
+      await press(input, 'Enter');
+      expect(host.language.value).toEqual(['design', 'fr', 'music']);
+      expect(chips().map((c) => c.textContent.trim())).toEqual(['design', 'French', 'music']);
+    });
+
+    it('adds unfinished text on blur with createOnBlur', async () => {
+      const { root, type, host, fixture } = await setup({
+        multiple: true,
+        allowCustom: true,
+        createOnBlur: true,
+      });
+      await type('Rust');
+      root.querySelector<HTMLButtonElement>('#outside')!.focus();
+      await fixture.whenStable();
+      expect(host.language.value).toEqual(['Rust']);
+    });
+  });
+});
+
+@Component({
+  imports: [BsComboboxInput],
+  template: `<div bsComboboxInput multiple allowCustom aria-label="Tags" [(value)]="tags"></div>`,
+})
+class FreeEntryHost {
+  readonly tags = signal<unknown>([]);
+}
+
+@Component({
+  imports: [BsComboboxInput, BsComboboxMenu, BsComboboxOption],
+  template: `
+    <div bsComboboxInput size="sm" placeholder="Fruit" [menu]="menu" [(value)]="fruit"></div>
+    <div bsComboboxMenu #menu="bsComboboxMenu">
+      <button bsComboboxOption value="apple">Apple</button>
+    </div>
+  `,
+})
+class SmallHost {
+  readonly fruit = signal<unknown>(null);
+}
+
+describe('BsComboboxInput without a label', () => {
+  it('names the listbox after its placeholder and sizes the field', async () => {
+    const fixture = TestBed.createComponent(SmallHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector('input')!;
+    expect(input.className).toContain('form-control-sm');
+    expect(root.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Fruit');
+
+    // Clicks on the field's padding focus the input.
+    root.querySelector<HTMLElement>('[bsComboboxInput]')!.click();
+    expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('BsComboboxInput without a menu', () => {
+  it('accepts free entry with allowCustom', async () => {
+    const fixture = TestBed.createComponent(FreeEntryHost);
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+    expect(input.getAttribute('aria-label')).toBe('Tags');
+    expect(input.hasAttribute('aria-controls')).toBe(false);
+    input.focus();
+    input.value = 'angular';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    key(input, 'ArrowDown');
+    key(input, 'Enter');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.tags()).toEqual(['angular']);
+  });
+});

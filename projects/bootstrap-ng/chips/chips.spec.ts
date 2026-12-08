@@ -65,7 +65,7 @@ describe('BsChipInput', () => {
 
   it('renders the value and wires the label to the input', async () => {
     const { root, host, input, chips } = await setup();
-    expect(host.classList).toContain('chip-input');
+    expect(host.classList).toContain('combobox-control');
     expect(host.classList).toContain('theme-primary');
     expect(input.classList).toContain('form-ghost');
     expect(chips().map((c) => c.textContent?.trim())).toEqual(['One', 'Two']);

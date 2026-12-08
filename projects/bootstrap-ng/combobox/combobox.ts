@@ -18,18 +18,11 @@ import {
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { BsMenu } from 'bootstrap-ng/menu';
 import { BsControl, BsFormControlSize, BsValueControl } from 'bootstrap-ng/forms';
-import { configToken, provideConfig } from 'bootstrap-ng/util';
-
-/** Lowercases text and strips accents, for search matching. */
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
+import { configToken, provideConfig, uniqueId } from 'bootstrap-ng/util';
+import { BsComboboxHost, normalize } from './shared';
 
 /**
- * The options menu of a `bsCombobox`: a `bsMenu` that wraps its options in a
+ * The options menu of a `bsCombobox` or `bsComboboxInput`: a `bsMenu` that wraps its options in a
  * `role="listbox"` element. Put `bsComboboxOption` buttons in it, and optionally a
  * `bsComboboxSearch` input in a `.combobox-search`, `.menu-header` group labels and a
  * `bsComboboxNoResults` message. The search and the message stay outside the listbox,
@@ -48,7 +41,8 @@ function normalize(text: string): string {
       style="gap: var(--bs-menu-gap)"
       [id]="listboxId()"
       [attr.aria-multiselectable]="combobox()?.multiple() || null"
-      [attr.aria-labelledby]="combobox()?.id()">
+      [attr.aria-labelledby]="combobox()?.listboxLabelledBy()"
+      [attr.aria-label]="combobox()?.listboxLabel()">
       <ng-content />
     </div>
     <ng-content select="[bsComboboxNoResults]" />
@@ -66,7 +60,9 @@ export class BsComboboxMenu {
   readonly check = input(false, { transform: booleanAttribute });
 
   /** @internal */
-  readonly combobox = signal<BsCombobox | null>(null);
+  readonly combobox = signal<BsComboboxHost | null>(null);
+  /** @internal The option highlighted while focus stays in an editable combobox's input. */
+  readonly active = signal<BsComboboxOption | null>(null);
   /** Id of the listbox around the options. */
   readonly listboxId = computed(() => `${this.menu.id()}-listbox`);
   /** @internal */
@@ -82,7 +78,21 @@ export class BsComboboxMenu {
   /** @internal */
   register(option: BsComboboxOption): () => void {
     untracked(() => this.options.update((options) => [...options, option]));
-    return () => this.options.update((options) => options.filter((o) => o !== option));
+    return () => {
+      this.options.update((options) => options.filter((o) => o !== option));
+      if (untracked(this.active) === option) {
+        this.active.set(null);
+      }
+    };
+  }
+
+  /** @internal The options that can be highlighted, in document order. */
+  available(): BsComboboxOption[] {
+    return this.options()
+      .filter((option) => !option.filteredOut() && !option.isDisabled())
+      .sort((a, b) =>
+        a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+      );
   }
 }
 
@@ -122,17 +132,23 @@ export class BsComboboxMenu {
     role: 'option',
     // The listbox is one tab stop: arrow keys move between options, Tab leaves the menu.
     tabindex: '-1',
+    '[id]': 'id',
     '[class.selected]': 'selected()',
+    '[class.active]': 'active()',
     '[attr.aria-selected]': 'selected()',
-    '[attr.aria-disabled]': 'disabled() || null',
-    '[disabled]': 'disabled()',
+    '[attr.aria-disabled]': 'isDisabled() || null',
+    '[disabled]': 'isDisabled()',
     '[class.d-none]': 'filteredOut()',
+    '(mousedown)': 'onMousedown($event)',
     '(click)': 'onClick($event)',
   },
 })
 export class BsComboboxOption {
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** @internal */
+  readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly menu = inject(BsComboboxMenu);
+  /** Element id, used for the input's `aria-activedescendant`. */
+  readonly id = this.element.id || uniqueId('bs-combobox-option');
 
   /** The value the combobox takes when this option is selected. */
   readonly value = input.required<unknown>();
@@ -144,8 +160,19 @@ export class BsComboboxOption {
   private readonly text = signal('');
   /** Text shown in the combobox when this option is selected. */
   readonly displayLabel = computed(() => this.label() ?? this.text());
+  /** @internal Text of the option, matched against the search. */
+  readonly searchText = signal('');
   /** Whether the option is selected. */
   readonly selected = computed(() => this.menu.combobox()?.isSelected(this.value()) ?? false);
+  /**
+   * Whether the option can't be chosen: it is `disabled`, or a combobox with `maxItems`
+   * is full and the option isn't selected.
+   */
+  readonly isDisabled = computed(
+    () => this.disabled() || (!this.selected() && !!this.menu.combobox()?.full()),
+  );
+  /** Whether the option is highlighted in an editable combobox. */
+  readonly active = computed(() => this.menu.active() === this);
   /** Whether the search hides the option. */
   readonly filteredOut = computed(() => {
     const query = this.menu.query();
@@ -154,7 +181,6 @@ export class BsComboboxOption {
   protected readonly showCheck = computed(
     () => this.menu.check() || !!this.menu.combobox()?.multiple(),
   );
-  private readonly searchText = signal('');
 
   constructor() {
     inject(DestroyRef).onDestroy(this.menu.register(this));
@@ -168,6 +194,13 @@ export class BsComboboxOption {
   /** Focuses the option. */
   focus(): void {
     this.element.focus();
+  }
+
+  protected onMousedown(event: MouseEvent): void {
+    // An editable combobox keeps focus in its input.
+    if (this.menu.combobox()?.editable) {
+      event.preventDefault();
+    }
   }
 
   protected onClick(event: MouseEvent): void {
@@ -242,6 +275,10 @@ export interface BsComboboxConfig {
   size: BsFormControlSize;
   /** Text shown when several options are selected. */
   countText: (count: number) => string;
+  /** Start of the chips’ remove buttons’ accessible names in a `bsComboboxInput`. */
+  removeLabel: string;
+  /** Accessible description of chips selected for removal in a `bsComboboxInput`. */
+  selectedChipText: string;
 }
 
 /** The defaults set with `provideBsComboboxConfig()`. */
@@ -313,7 +350,7 @@ export function provideBsComboboxConfig(config: Partial<BsComboboxConfig>): Prov
     '(focusout)': 'onFocusout($event)',
   },
 })
-export class BsCombobox extends BsValueControl<unknown> {
+export class BsCombobox extends BsValueControl<unknown> implements BsComboboxHost {
   private readonly config = inject(BS_COMBOBOX_CONFIG);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly control = inject(BsControl, { self: true });
@@ -343,6 +380,8 @@ export class BsCombobox extends BsValueControl<unknown> {
   readonly id = computed(() => this.control.id());
   /** Whether the menu is open. */
   readonly isOpen = computed(() => this.menu().menu.isOpen());
+  /** @internal */
+  readonly editable = false;
 
   protected readonly selectedOptions = computed(() =>
     this.menu()
@@ -382,6 +421,21 @@ export class BsCombobox extends BsValueControl<unknown> {
         menu.menu.registerToggle(null);
       });
     });
+  }
+
+  /** @internal */
+  full(): boolean {
+    return false;
+  }
+
+  /** @internal */
+  listboxLabelledBy(): string {
+    return this.id();
+  }
+
+  /** @internal */
+  listboxLabel(): null {
+    return null;
   }
 
   /** Whether a value is selected. */
@@ -474,8 +528,8 @@ export class BsCombobox extends BsValueControl<unknown> {
         return;
       }
       const option =
-        this.selectedOptions().find((o) => !o.disabled()) ??
-        menu.options().find((o) => !o.disabled());
+        this.selectedOptions().find((o) => !o.isDisabled()) ??
+        menu.options().find((o) => !o.isDisabled());
       option?.focus();
     });
   }

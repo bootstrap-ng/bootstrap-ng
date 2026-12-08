@@ -142,7 +142,11 @@ export const appConfig: ApplicationConfig = {
       path: '/forms/chips',
       inputs: 'separator, allowDuplicates, createOnBlur, dismissible, removeLabel',
     },
-    { fn: 'provideBsComboboxConfig', path: '/forms/combobox', inputs: 'size, countText' },
+    {
+      fn: 'provideBsComboboxConfig',
+      path: '/forms/combobox',
+      inputs: 'size, countText, removeLabel, selectedChipText',
+    },
     {
       fn: 'provideBsDatepickerConfig',
       path: '/forms/datepicker',

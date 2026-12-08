@@ -176,6 +176,41 @@ test('a typeahead adds each pick to a list and clears the input', async ({ page 
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
+test('an editable combobox filters as you type and selects with Enter', async ({ page }) => {
+  await page.goto('forms/combobox/');
+  const demo = example(page, 'editable');
+  const input = demo.getByRole('combobox', { name: 'Language' });
+  await input.fill('jap');
+  const listbox = demo.getByRole('listbox', { name: 'Language' });
+  await expect(listbox.getByRole('option')).toHaveText(['Japanese']);
+  await expect(demo).toContainText('Value: none');
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Japanese');
+  await expect(input).toBeFocused();
+  await expect(demo).toContainText('Value: ja');
+});
+
+test('an editable combobox adds and removes chips', async ({ page }) => {
+  await page.goto('forms/combobox/');
+  const demo = example(page, 'free-entry-values');
+  const input = demo.getByRole('combobox', { name: 'Tags' });
+  await input.fill('css, boot');
+  await demo.getByRole('option', { name: 'Bootstrap' }).click();
+  await expect(demo.locator('.chip')).toHaveText(['Angular', 'css', 'Bootstrap']);
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await demo.getByRole('button', { name: 'Remove Angular' }).click();
+  await expect(demo.locator('.chip')).toHaveText(['css', 'Bootstrap']);
+  // Backspace in the empty field selects the last chip, and again removes it.
+  await input.focus();
+  await page.keyboard.press('Backspace');
+  await expect(demo.locator('.chip').last()).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(demo).toContainText('Value: css');
+  await expect(input).toBeFocused();
+});
+
 test('a clearable input clears its value and keeps focus', async ({ page }) => {
   await page.goto('forms/form-control/');
   const demo = example(page, 'clearable');
