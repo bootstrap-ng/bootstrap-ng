@@ -27,21 +27,30 @@ readonly theme = input<BsTheme>('primary');`;
   <div class="card">…</div>
 </div>`;
 
-  protected readonly toggle = `import { Component, DOCUMENT, effect, inject, signal } from '@angular/core';
-import { BsButton } from 'bootstrap-ng';
+  protected readonly toggle = `import { Component, computed, DOCUMENT, effect, inject, signal } from '@angular/core';
+import { BsButton, BsIcon } from 'bootstrap-ng';
 
 @Component({
   selector: 'app-color-mode',
-  imports: [BsButton],
+  imports: [BsButton, BsIcon],
   template: \`
-    <button type="button" bsButton="text" (click)="toggle()">
-      {{ mode() === 'dark' ? 'Light mode' : 'Dark mode' }}
+    <button
+      type="button"
+      bsButton="text"
+      icon
+      [attr.aria-label]="label()"
+      [title]="label()"
+      (click)="toggle()">
+      <bs-icon [name]="mode() === 'dark' ? 'sun-fill' : 'moon-fill'" />
     </button>
   \`,
 })
 export class ColorMode {
   private readonly document = inject(DOCUMENT);
   protected readonly mode = signal<'light' | 'dark'>('light');
+  protected readonly label = computed(() =>
+    this.mode() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+  );
 
   constructor() {
     effect(() => this.document.documentElement.setAttribute('data-bs-theme', this.mode()));
