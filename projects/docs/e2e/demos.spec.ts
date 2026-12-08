@@ -365,6 +365,28 @@ test('a menu opens with the keyboard and moves focus between items', async ({ pa
   await expect(toggle).toBeFocused();
 });
 
+test('a menu with container="body" escapes overflow: hidden and comes back', async ({ page }) => {
+  await page.goto('components/menu/');
+  const demo = example(page, 'offset-and-container');
+  const menu = page.locator('body > .menu.show');
+  await demo.getByRole('button', { name: 'Rendered in body' }).click();
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'Action', exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(demo.locator('.menu')).toHaveCount(3);
+});
+
+test('submenus open only on click with submenuTrigger click', async ({ page }) => {
+  await page.goto('components/menu/');
+  const demo = example(page, 'submenu-trigger');
+  await demo.getByRole('button', { name: 'Opens on click' }).click();
+  const trigger = demo.getByRole('button', { name: 'Export as' }).first();
+  await trigger.hover();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('a rating changes by click and arrow keys', async ({ page }) => {
   await page.goto('forms/rating/');
   const demo = example(page, 'how-it-works');

@@ -87,7 +87,8 @@ export const appConfig: ApplicationConfig = {
     {
       fn: 'provideBsMenuConfig',
       path: '/components/menu',
-      inputs: 'placement, strategy, autoClose, and hover on bsSubmenu',
+      inputs:
+        'placement, strategy, autoClose, offset, container, submenuTrigger, submenuDelay, and hover on bsSubmenu',
     },
     {
       fn: 'provideBsNavOverflowConfig',

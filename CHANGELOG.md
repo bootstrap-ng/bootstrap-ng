@@ -6,6 +6,9 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 - Combobox: new editable `div[bsComboboxInput]`, a text field that filters a `bsComboboxMenu` as you type, with chips for `multiple` values, free entry with `allowCustom`, `separator`, `createOnBlur` and `maxItems`, like Bootstrap 6's editable combobox.
 - Chip input: uses Bootstrap 6's `.combobox-control` styles, since Bootstrap 6.0.0-alpha.2 dropped `.chip-input`.
+- Menu: `offset` sets the menu's distance from its toggle, or `[skidding, distance]` like Bootstrap's.
+- Menu: `container="body"` (or a selector or element) moves the open menu out of ancestors with `overflow: hidden`.
+- Menu: `submenuTrigger` opens submenus on `'click'`, `'hover'` or `'both'`, and `submenuDelay` sets how long a hovered submenu stays open after the pointer leaves.
 
 ## 6.0.0-alpha.14 - 2026-12-08
 
