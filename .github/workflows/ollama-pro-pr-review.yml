@@ -2,7 +2,7 @@
 name: PR Review (Ollama Pro)
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -14,7 +14,14 @@ concurrency:
 
 jobs:
   inline-review:
+    # Drafts are reviewed once they're marked ready. Fork PRs get no secrets and
+    # a read-only token, so they can't be reviewed here.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-slim
+    # Each Ollama request can take 5 minutes and is retried on transient errors.
+    timeout-minutes: 20
     permissions:
       contents: read
       # write lets the review edit its comment and APPROVE clean PRs; approving
@@ -43,8 +50,17 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # Optional repo variable: comma-separated authors whose clean PRs are
+          # approved (default coliff,dependabot[bot]).
+          AUTO_APPROVE_AUTHORS: ${{ vars.AUTO_APPROVE_AUTHORS }}
         run: |
           set -euo pipefail
+
+          # Dependabot PRs only see Dependabot secrets, so the key can be missing.
+          if [ -z "$OLLAMA_API_KEY" ]; then
+            echo "::notice::OLLAMA_API_KEY is not available to this run; skipping the review."
+            exit 0
+          fi
 
           PATHSPECS=(
             ":!package-lock.json"
@@ -74,7 +90,10 @@ jobs:
             fi
           done > guidelines.md
 
-          python3 .github/scripts/pr_review.py
+          # Run the review script from the base branch too, so a PR can't change
+          # how it is reviewed or approved.
+          git show "origin/$BASE_REF:.github/scripts/pr_review.py" > "$RUNNER_TEMP/pr_review.py"
+          python3 "$RUNNER_TEMP/pr_review.py"
 
   # Approvals made with GITHUB_TOKEN don't start the Auto-merge workflow, so a
   # clean, approved review turns on auto-merge here instead.
