@@ -1,15 +1,17 @@
 """Review a pull request diff with Ollama and keep one summary comment on the PR."""
 
 import base64
+import http.client
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 
-HUNK_RE = re.compile(
-    r"^@@ -\d+(?:,(?P<old_len>\d+))? \+(?P<new_start>\d+)(?:,(?P<new_len>\d+))? @@"
-)
+HUNK_OLD = r"-\d+(?:,(?P<old_len>\d+))?"
+HUNK_NEW = r"\+(?P<new_start>\d+)(?:,(?P<new_len>\d+))?"
+HUNK_RE = re.compile(rf"^@@ {HUNK_OLD} {HUNK_NEW} @@")
 FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 FILE_BOUNDARY_PREFIXES = ("+++ ", "--- ", "diff --git ")
 
@@ -29,8 +31,10 @@ STATUS_MARKER = "<!-- ollama-status -->"
 MAX_RESOLVED = 20
 MAX_STATE_TEXT = 200
 OLLAMA_TIMEOUT = 300
-# A timed-out Ollama request is tried this many more times.
-OLLAMA_RETRIES = 1
+# A timed-out, dropped or rate-limited Ollama request is tried this many more times.
+OLLAMA_RETRIES = 2
+OLLAMA_RETRY_DELAY = 15
+RETRY_STATUSES = {429, 500, 502, 503, 504}
 # PR authors whose clean reviews may be auto-approved.
 DEFAULT_APPROVE_AUTHORS = "coliff,dependabot[bot]"
 
@@ -101,11 +105,11 @@ def split_file_hunks(diff_text: str) -> dict[str, list[dict]]:
     """
     files: dict[str, list[dict]] = {}
     current_file = None
-    current_hunk: dict | None = None
+    current_hunk: dict = {}
     old_left = new_left = 0
 
     for diff_line in diff_text.splitlines():
-        if current_hunk is not None and (old_left > 0 or new_left > 0):
+        if current_hunk and (old_left > 0 or new_left > 0):
             if diff_line.startswith("\\"):
                 continue  # "\ No newline at end of file"
             current_hunk["lines"].append(diff_line)
@@ -121,11 +125,11 @@ def split_file_hunks(diff_text: str) -> dict[str, list[dict]]:
         if diff_line.startswith("+++ b/"):
             current_file = diff_line[6:].strip()
             files.setdefault(current_file, [])
-            current_hunk = None
+            current_hunk = {}
             continue
         if diff_line.startswith(FILE_BOUNDARY_PREFIXES):
             current_file = None
-            current_hunk = None
+            current_hunk = {}
             continue
 
         if current_file is None:
@@ -211,12 +215,13 @@ def build_user_message(annotated_diff: str, guidelines: str) -> str:
     """Combine repository guidelines (if any) with the annotated diff."""
     if not guidelines.strip():
         return annotated_diff
-    return (
-        "Repository guidelines:\n\n"
-        f"{guidelines.strip()[:MAX_GUIDELINES_CHARS]}\n\n"
-        "Annotated diff:\n\n"
-        f"{annotated_diff}"
-    )
+    parts = [
+        "Repository guidelines:",
+        guidelines.strip()[:MAX_GUIDELINES_CHARS],
+        "Annotated diff:",
+        annotated_diff,
+    ]
+    return "\n\n".join(parts)
 
 
 def request_review(api_key: str, user_message: str, model: str) -> dict:
@@ -243,18 +248,27 @@ def request_review(api_key: str, user_message: str, model: str) -> dict:
     )
 
     for attempt in range(OLLAMA_RETRIES + 1):
+        last = attempt == OLLAMA_RETRIES
         try:
             with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT) as resp:
                 api_data = json.loads(resp.read().decode("utf-8"))
             break
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Ollama HTTP {exc.code} ({model}): {body}") from exc
-        except (TimeoutError, urllib.error.URLError) as exc:
-            reason = getattr(exc, "reason", exc)
-            if not isinstance(reason, TimeoutError) or attempt == OLLAMA_RETRIES:
+            if exc.code not in RETRY_STATUSES or last:
+                raise RuntimeError(f"Ollama HTTP {exc.code} ({model}): {body}") from exc
+            print(f"Ollama returned HTTP {exc.code}; retrying.")
+        except (
+            TimeoutError,
+            ConnectionError,
+            http.client.IncompleteRead,
+            urllib.error.URLError,
+        ) as exc:
+            # URLError also covers DNS and TLS failures; those wrap an OSError.
+            if last:
                 raise
-            print(f"Ollama request timed out after {OLLAMA_TIMEOUT}s; retrying.")
+            print(f"Ollama request failed ({exc!r}); retrying.")
+        time.sleep(OLLAMA_RETRY_DELAY * (attempt + 1))
 
     content = api_data["choices"][0]["message"]["content"].strip()
     content = FENCE_RE.sub("", content).strip()
@@ -262,7 +276,7 @@ def request_review(api_key: str, user_message: str, model: str) -> dict:
     try:
         return json.loads(content)
     except json.JSONDecodeError:
-        # Unparseable reply: never treat it as a clean review.
+        # Unparsable reply: never treat it as a clean review.
         return {"summary": content[:4000], "comments": [], "unparsed": True}
 
 
@@ -373,7 +387,7 @@ def find_resolved(previous: dict, findings: list[dict]) -> list[dict]:
 def is_clean_review(parsed: dict, findings: list[dict]) -> bool:
     """Return True only for an explicit "clean" verdict with an empty comments list.
 
-    A missing verdict or comments field, or an unparseable reply, is never clean.
+    A missing verdict or comments field, or an unparsable reply, is never clean.
     """
     if parsed.get("unparsed") or findings:
         return False
@@ -389,7 +403,8 @@ def may_auto_approve() -> bool:
     The diff is author-controlled and could try to talk the model into a clean
     verdict, so only trusted authors get an approval.
     """
-    allowed = os.environ.get("AUTO_APPROVE_AUTHORS", DEFAULT_APPROVE_AUTHORS)
+    # An unset repo variable reaches the workflow as an empty string.
+    allowed = os.environ.get("AUTO_APPROVE_AUTHORS") or DEFAULT_APPROVE_AUTHORS
     authors = {a.strip().lower() for a in allowed.split(",") if a.strip()}
     return os.environ.get("PR_AUTHOR", "").strip().lower() in authors
 
@@ -576,8 +591,7 @@ def mark_not_reviewed(existing: dict | None, reason: str) -> None:
     head_sha = os.environ["HEAD_SHA"]
     old_body = existing.get("body") or ""
     old_body = re.sub(
-        r"\n\n> Latest commit [0-9a-f]+ was not reviewed: [^\n]*"
-        + re.escape(STATUS_MARKER),
+        r"\n\n> Latest commit [0-9a-f]+ was not reviewed: [^\n]*" + re.escape(STATUS_MARKER),
         "",
         old_body,
     )
@@ -657,9 +671,26 @@ def set_output(name: str, value: str) -> None:
             f.write(f"{name}={value}\n")
 
 
+def build_summary(parsed: dict, truncated: bool) -> str:
+    """Return the model's summary, noting an unparsable reply or a truncated diff."""
+    summary = str(parsed.get("summary", DEFAULT_SUMMARY)).strip() or DEFAULT_SUMMARY
+    if parsed.get("unparsed"):
+        note = "The model's reply wasn't valid JSON, so it's shown as-is:"
+        summary = f"{note}\n\n~~~\n{summary}\n~~~"
+    if truncated:
+        summary = (
+            f"> The diff was longer than {MAX_DIFF_CHARS:,} characters, so only the "
+            "first part was reviewed and the PR is not approved.\n\n" + summary
+        )
+    return summary
+
+
 def main() -> None:
     """Review the PR diff and post the result."""
-    api_key = os.environ["OLLAMA_API_KEY"]
+    api_key = os.environ.get("OLLAMA_API_KEY", "").strip()
+    if not api_key:
+        print("OLLAMA_API_KEY is not set; skipping the review.")
+        return
     model = os.environ.get("OLLAMA_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     raw_diff = read_text("pr.diff")
     no_ws_diff = read_text("pr-no-ws.diff")
@@ -680,6 +711,7 @@ def main() -> None:
         return
 
     guidelines = read_text(GUIDELINES_FILE) if os.path.exists(GUIDELINES_FILE) else ""
+    truncated = len(annotated_diff) > MAX_DIFF_CHARS
     user_message = build_user_message(annotated_diff[:MAX_DIFF_CHARS], guidelines)
     try:
         parsed = request_review(api_key, user_message, model)
@@ -688,16 +720,11 @@ def main() -> None:
         dismiss_if_current_head()
         raise
     findings = build_findings(parsed, valid_lines_by_file)
-    clean = is_clean_review(parsed, findings)
-    summary = str(parsed.get("summary", DEFAULT_SUMMARY)).strip() or DEFAULT_SUMMARY
-    if parsed.get("unparsed"):
-        summary = (
-            "The model's reply wasn't valid JSON, so it's shown as-is:\n\n"
-            f"~~~\n{summary}\n~~~"
-        )
+    # Code the model never saw must not be approved.
+    clean = is_clean_review(parsed, findings) and not truncated
+    summary = build_summary(parsed, truncated)
 
-    previous = decode_state((existing or {}).get("body") or "")
-    resolved = find_resolved(previous, findings)
+    resolved = find_resolved(decode_state((existing or {}).get("body") or ""), findings)
     upsert_comment(build_body(summary, findings, resolved, clean, model), existing)
     if is_current_head() and update_approval(clean):
         set_output("approved", "true")
