@@ -15,6 +15,7 @@ concurrency:
 jobs:
   spellcheck:
     runs-on: ubuntu-slim
+    timeout-minutes: 5
     # Skip drafts and Dependabot pull requests. (branches-ignore on pull_request filters the
     # base branch, not the head branch, so it never matched Dependabot's branches.)
     if: github.event.pull_request.draft != true && github.event.pull_request.user.login != 'dependabot[bot]'
