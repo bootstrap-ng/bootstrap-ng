@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Alert: new `role` input (and config default) sets `'alert'`, `'status'`, `'note'` or `null` for no role, so alerts on the page when it loads don't interrupt screen reader users.
+
 ## 6.0.0-alpha.15 - 2026-12-09
 
 - Combobox: new editable `div[bsComboboxInput]`, a text field that filters a `bsComboboxMenu` as you type, with chips for `multiple` values, free entry with `allowCustom`, `separator`, `createOnBlur` and `maxItems`, like Bootstrap 6's editable combobox.

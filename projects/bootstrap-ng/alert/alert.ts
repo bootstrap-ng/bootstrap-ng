@@ -19,6 +19,12 @@ import {
   waitForTransition,
 } from 'bootstrap-ng/util';
 
+/**
+ * ARIA role of an alert. `'alert'` is read out at once and interrupts the user, `'status'`
+ * is read out politely when the user is idle, `'note'` is not announced, and `null` sets no role.
+ */
+export type BsAlertRole = 'alert' | 'status' | 'note' | null;
+
 /** Defaults for the inputs of alerts. Inputs set on a component win over them. */
 export interface BsAlertConfig {
   /** Shows a close button that dismisses the alert. */
@@ -27,6 +33,8 @@ export interface BsAlertConfig {
   closeLabel: string;
   /** Fades the alert out when it closes. */
   animation: boolean;
+  /** ARIA role of the alert. */
+  role: BsAlertRole;
 }
 
 /** The defaults set with `provideBsAlertConfig()`. */
@@ -46,7 +54,8 @@ export function provideBsAlertConfig(config: Partial<BsAlertConfig>): Provider {
 
 /**
  * Contextual feedback message. It has `role="alert"`, so screen readers read it out when
- * it appears; set `role="status"` for a less urgent message.
+ * it appears; set `role` to `'status'` for a less urgent message, or to `'note'` or `null`
+ * for an alert that is on the page when it loads.
  *
  * ```html
  * <div bsAlert theme="success" dismissible (closed)="onClosed()">
@@ -70,7 +79,7 @@ export function provideBsAlertConfig(config: Partial<BsAlertConfig>): Provider {
   `,
   host: {
     class: 'alert',
-    role: 'alert',
+    '[attr.role]': 'role()',
     '[class]': 'themeClass()',
     '[class.alert-instant]': '!animation()',
     '[class.hiding]': 'hiding()',
@@ -89,6 +98,12 @@ export class BsAlert {
   readonly closeLabel = input(this.config.closeLabel ?? 'Close');
   /** Fades the alert out when it closes. */
   readonly animation = input(this.config.animation ?? true, { transform: booleanAttribute });
+  /**
+   * ARIA role of the alert. Keep `'alert'` for urgent messages that appear while the page is
+   * in use; use `'status'` for less urgent ones, and `'note'` or `null` for alerts that are on
+   * the page when it loads, so screen readers don't interrupt the user.
+   */
+  readonly role = input<BsAlertRole>(this.config.role === undefined ? 'alert' : this.config.role);
 
   /** Emits when the alert starts to close. */
   readonly closing = output();

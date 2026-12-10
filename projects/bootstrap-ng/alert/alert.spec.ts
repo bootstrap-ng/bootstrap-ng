@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BsTheme } from 'bootstrap-ng/util';
-import { BsAlert } from './alert';
+import { BsAlert, BsAlertRole, provideBsAlertConfig } from './alert';
 
 @Component({
   imports: [BsAlert],
@@ -32,6 +32,14 @@ class Host {
   `,
 })
 class FocusHost {}
+
+@Component({
+  imports: [BsAlert],
+  template: `<div bsAlert [role]="role()">Hello</div>`,
+})
+class RoleHost {
+  readonly role = signal<BsAlertRole>('note');
+}
 
 describe('BsAlert', () => {
   async function setup() {
@@ -81,6 +89,28 @@ describe('BsAlert', () => {
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.first')!.getAttribute('role')).toBe('status');
     expect(root.querySelector('.last')!.getAttribute('role')).toBe('alert');
+  });
+
+  it('sets the role from the role input, or none for null', async () => {
+    const fixture = TestBed.createComponent(RoleHost);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement.querySelector('[bsAlert]');
+    expect(el.getAttribute('role')).toBe('note');
+    fixture.componentInstance.role.set('status');
+    await fixture.whenStable();
+    expect(el.getAttribute('role')).toBe('status');
+    fixture.componentInstance.role.set(null);
+    await fixture.whenStable();
+    expect(el.hasAttribute('role')).toBe(false);
+  });
+
+  it('takes its default role from the config', async () => {
+    TestBed.configureTestingModule({ providers: [provideBsAlertConfig({ role: 'note' })] });
+    const fixture = TestBed.createComponent(FocusHost);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.first')!.getAttribute('role')).toBe('status');
+    expect(root.querySelector('.last')!.getAttribute('role')).toBe('note');
   });
 
   it('moves focus out of the alert when it closes', async () => {
