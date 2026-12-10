@@ -6,6 +6,8 @@ import { AlertThemesExample } from './examples/themes';
 import themesHtml from './examples/themes.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import themesTs from './examples/themes.ts' with { loader: 'text' };
+import { AlertIconsExample } from './examples/icons';
+import iconsHtml from './examples/icons.html' with { loader: 'text' };
 import { AlertDismissibleExample } from './examples/dismissible';
 import dismissibleHtml from './examples/dismissible.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
@@ -36,6 +38,14 @@ const PAGE: DocsPageData = {
       example: AlertThemesExample,
       html: themesHtml,
       ts: themesTs,
+    },
+    {
+      id: 'icons',
+      title: 'With icons',
+      description:
+        'Set <code>icon</code> to the name of an <a href="components/icon">icon</a> to show it before the message, centered on its first line. It comes from Bootstrap Icons unless you set <code>iconLibrary</code>. The icon is decorative unless you give it an <code>iconLabel</code>, such as <code>Warning:</code>, which screen readers read before the message. For any other markup, put your own icon inside the alert.',
+      example: AlertIconsExample,
+      html: iconsHtml,
     },
     {
       id: 'dismissible',
@@ -97,6 +107,25 @@ const PAGE: DocsPageData = {
           type: "'alert' | 'status' | 'note' | null",
           default: "'alert'",
           description: 'ARIA role of the alert, or null for no role.',
+        },
+        {
+          name: 'icon',
+          type: 'string | null',
+          default: 'null',
+          description: 'Name of an icon to show before the message.',
+        },
+        {
+          name: 'iconLibrary',
+          type: 'string | null',
+          default: 'null',
+          description: "Library of the icon. Defaults to the icon registry's default library.",
+        },
+        {
+          name: 'iconLabel',
+          type: 'string | null',
+          default: 'null',
+          description:
+            'Accessible name of the icon. Without it the icon is decorative and hidden from screen readers.',
         },
       ],
       outputs: [

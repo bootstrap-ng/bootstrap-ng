@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BsIconRegistry } from 'bootstrap-ng/icon';
 import { BsTheme } from 'bootstrap-ng/util';
 import { BsAlert, BsAlertRole, provideBsAlertConfig } from './alert';
 
@@ -39,6 +40,25 @@ class FocusHost {}
 })
 class RoleHost {
   readonly role = signal<BsAlertRole>('note');
+}
+
+@Component({
+  imports: [BsAlert],
+  template: `
+    <div
+      bsAlert
+      theme="warning"
+      style="line-height: 30px"
+      [icon]="icon()"
+      iconLibrary="test"
+      [iconLabel]="iconLabel()">
+      <p>Careful</p>
+    </div>
+  `,
+})
+class IconHost {
+  readonly icon = signal<string | null>('warning');
+  readonly iconLabel = signal<string | null>(null);
 }
 
 describe('BsAlert', () => {
@@ -126,5 +146,63 @@ describe('BsAlert', () => {
     last.focus();
     last.click();
     expect(document.activeElement).toBe(root.querySelector('.after'));
+  });
+
+  describe('icon', () => {
+    async function setupIcon() {
+      // Stands in for Bootstrap's utility, which the tests don't load.
+      const style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '.d-flex { display: flex; }';
+      onTestFinished(() => style.remove());
+      TestBed.inject(BsIconRegistry).register('test', {
+        icons: {
+          warning:
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg>',
+        },
+      });
+      const fixture = TestBed.createComponent(IconHost);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement.querySelector('[bsAlert]');
+      return { fixture, el };
+    }
+
+    it('renders no icon by default', async () => {
+      const { el } = await setup();
+      expect(el.querySelector('bs-icon')).toBeNull();
+    });
+
+    it('shows the named icon before the message', async () => {
+      const { el } = await setupIcon();
+      const wrapper = el.firstElementChild as HTMLElement;
+      expect(wrapper.classList).toContain('alert-icon');
+      expect(wrapper.classList).toContain('flex-shrink-0');
+      const icon = wrapper.querySelector('bs-icon')!;
+      expect(icon.querySelector('svg path')!.getAttribute('d')).toBe('M0 0h16v16H0z');
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      expect(wrapper.nextElementSibling!.textContent).toBe('Careful');
+    });
+
+    it('centers the icon on the first line of text', async () => {
+      const { el } = await setupIcon();
+      const wrapper = el.querySelector<HTMLElement>('.alert-icon')!;
+      expect(wrapper.getBoundingClientRect().height).toBe(30);
+    });
+
+    it('gives the icon an accessible name with iconLabel', async () => {
+      const { fixture, el } = await setupIcon();
+      fixture.componentInstance.iconLabel.set('Warning:');
+      await fixture.whenStable();
+      const icon = el.querySelector('bs-icon')!;
+      expect(icon.getAttribute('role')).toBe('img');
+      expect(icon.getAttribute('aria-label')).toBe('Warning:');
+      expect(icon.hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('removes the icon when icon is cleared', async () => {
+      const { fixture, el } = await setupIcon();
+      fixture.componentInstance.icon.set(null);
+      await fixture.whenStable();
+      expect(el.querySelector('.alert-icon')).toBeNull();
+    });
   });
 });

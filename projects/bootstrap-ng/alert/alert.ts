@@ -10,6 +10,7 @@ import {
   Provider,
   signal,
 } from '@angular/core';
+import { BsIcon } from 'bootstrap-ng/icon';
 import {
   adjacentTabbable,
   BsTheme,
@@ -55,10 +56,11 @@ export function provideBsAlertConfig(config: Partial<BsAlertConfig>): Provider {
 /**
  * Contextual feedback message. It has `role="alert"`, so screen readers read it out when
  * it appears; set `role` to `'status'` for a less urgent message, or to `'note'` or `null`
- * for an alert that is on the page when it loads.
+ * for an alert that is on the page when it loads. Set `icon` to show an icon from `bs-icon`
+ * before the message.
  *
  * ```html
- * <div bsAlert theme="success" dismissible (closed)="onClosed()">
+ * <div bsAlert theme="success" icon="check-circle-fill" dismissible (closed)="onClosed()">
  *   <p>Saved!</p>
  * </div>
  * ```
@@ -67,7 +69,13 @@ export function provideBsAlertConfig(config: Partial<BsAlertConfig>): Provider {
   selector: '[bsAlert]',
   exportAs: 'bsAlert',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BsIcon],
   template: `
+    @if (icon(); as icon) {
+      <span class="alert-icon d-flex align-items-center flex-shrink-0">
+        <bs-icon [name]="icon" [library]="iconLibrary()" [label]="iconLabel()" />
+      </span>
+    }
     <ng-content />
     @if (dismissible()) {
       <button
@@ -75,6 +83,12 @@ export function provideBsAlertConfig(config: Partial<BsAlertConfig>): Provider {
         class="btn-close ms-auto"
         [attr.aria-label]="closeLabel()"
         (click)="close()"></button>
+    }
+  `,
+  // Keeps the icon centered on the first line of text, however many lines the message has.
+  styles: `
+    .alert-icon {
+      block-size: 1lh;
     }
   `,
   host: {
@@ -104,6 +118,15 @@ export class BsAlert {
    * the page when it loads, so screen readers don't interrupt the user.
    */
   readonly role = input<BsAlertRole>(this.config.role === undefined ? 'alert' : this.config.role);
+  /** Name of an icon to show before the message, such as `exclamation-triangle-fill`. */
+  readonly icon = input<string | null>(null);
+  /** Library of the icon. Defaults to the icon registry's default library. */
+  readonly iconLibrary = input<string | null>(null);
+  /**
+   * Accessible name of the icon, such as `'Warning:'`. Without it the icon is decorative
+   * and hidden from screen readers.
+   */
+  readonly iconLabel = input<string | null>(null);
 
   /** Emits when the alert starts to close. */
   readonly closing = output();

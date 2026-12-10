@@ -26,6 +26,19 @@ test('a dismissible alert closes and can be shown again', async ({ page }) => {
   await expect(demo.getByRole('alert')).toBeVisible();
 });
 
+test('alerts show labelled icons centered on their first line', async ({ page }) => {
+  await page.goto('components/alert/');
+  const demo = example(page, 'icons');
+  await expect(demo.locator('bs-icon svg')).toHaveCount(4);
+  await expect(demo.getByRole('img', { name: 'Warning:' })).toBeVisible();
+  const wrapper = demo.locator('.alert-icon').last();
+  const lineHeight = await demo
+    .locator('[bsAlert] p')
+    .last()
+    .evaluate((p) => parseFloat(getComputedStyle(p).lineHeight));
+  expect((await wrapper.boundingBox())!.height).toBeCloseTo(lineHeight, 0);
+});
+
 test('a collapse toggles its content', async ({ page }) => {
   await page.goto('components/collapse/');
   const demo = example(page, 'basic');
