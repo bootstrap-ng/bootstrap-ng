@@ -60,7 +60,7 @@ export const appConfig: ApplicationConfig = {
     {
       fn: 'provideBsAlertConfig',
       path: '/components/alert',
-      inputs: 'dismissible, closeLabel, animation',
+      inputs: 'dismissible, closeLabel, animation, role',
     },
     { fn: 'provideBsBreadcrumbConfig', path: '/components/breadcrumb', inputs: 'divider, label' },
     {

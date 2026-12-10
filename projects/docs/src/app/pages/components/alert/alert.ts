@@ -12,6 +12,8 @@ import dismissibleHtml from './examples/dismissible.html' with { loader: 'text' 
 import dismissibleTs from './examples/dismissible.ts' with { loader: 'text' };
 import { AlertContentExample } from './examples/content';
 import contentHtml from './examples/content.html' with { loader: 'text' };
+import { AlertRoleExample } from './examples/role';
+import roleHtml from './examples/role.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Alert',
@@ -51,6 +53,14 @@ const PAGE: DocsPageData = {
       example: AlertContentExample,
       html: contentHtml,
     },
+    {
+      id: 'role',
+      title: 'Role',
+      description:
+        'Alerts have <code>role="alert"</code>, so screen readers read them out at once, interrupting the user. Keep it for urgent messages that appear while the page is in use. Use <code>role="status"</code> for less urgent messages, which are read out when the user is idle, and <code>role="note"</code> or <code>[role]="null"</code> for alerts that are on the page when it loads. Set a default for the app with <code>provideBsAlertConfig({ role: \'note\' })</code>.',
+      example: AlertRoleExample,
+      html: roleHtml,
+    },
   ],
   api: [
     {
@@ -81,6 +91,12 @@ const PAGE: DocsPageData = {
           type: 'boolean',
           default: 'true',
           description: 'Fades the alert out when it closes.',
+        },
+        {
+          name: 'role',
+          type: "'alert' | 'status' | 'note' | null",
+          default: "'alert'",
+          description: 'ARIA role of the alert, or null for no role.',
         },
       ],
       outputs: [
