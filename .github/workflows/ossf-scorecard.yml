@@ -3,8 +3,7 @@ on:
   branch_protection_rule:
   schedule:
     - cron: '16 10 * * 6'
-  push:
-    branches: ['main']
+  workflow_dispatch:
 
 permissions: read-all
 
@@ -12,6 +11,7 @@ jobs:
   analysis:
     name: Scorecards analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: github.repository == 'bootstrap-ng/bootstrap-ng'
     permissions:
       security-events: write

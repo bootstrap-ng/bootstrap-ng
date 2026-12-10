@@ -32,7 +32,8 @@ concurrency:
 
 jobs:
   bundlewatch:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
     permissions:
       contents: read
       statuses: write # to report the bundle size as a commit status
@@ -44,7 +45,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run build:lib
       - run: npm run bundlewatch
         env:
