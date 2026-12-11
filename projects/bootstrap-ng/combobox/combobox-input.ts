@@ -337,15 +337,14 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     return true;
   }
 
-  /** Removes a selected value. Returns false when it isn't selected. */
+  /**
+   * Removes a selected value. Returns false when it isn't selected, its chip is disabled
+   * or the combobox is disabled.
+   */
   removeValue(value: unknown): boolean {
     const compare = this.compareWith();
     const index = this.values().findIndex((item) => compare(item, value));
-    if (index === -1) {
-      return false;
-    }
-    this.removeAt([index], false);
-    return true;
+    return index !== -1 && this.removeAt([index], false);
   }
 
   /** Removes every value and the typed text. */
@@ -573,18 +572,19 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
   }
 
   /** Removes the chips at `indexes`, skipping disabled ones. */
-  protected removeAt(indexes: number[], moveFocus = true): void {
+  /** Removes the values of the chips at `indexes`, except disabled ones. Returns whether any were. */
+  protected removeAt(indexes: number[], moveFocus = true): boolean {
     const chips = this.chips();
     const removable = indexes.filter((i) => chips[i] && !chips[i].disabled);
     if (this.isDisabled() || !removable.length) {
-      return;
+      return false;
     }
     const removed = removable.map((i) => chips[i]?.label);
     this.updateValue(this.values().filter((_, i) => !removable.includes(i)));
     this.clearChipSelection();
     this.announcer.announce(`Removed ${removed.join(', ')}`);
     if (!moveFocus) {
-      return;
+      return true;
     }
     // Focus the chip that took the place of the first removed one, or the field.
     const next = Math.min(...removable);
@@ -597,6 +597,7 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
         this.focus();
       }
     });
+    return true;
   }
 
   /** Selects a chip for removal. With `extend`, selects the range from the anchor. */

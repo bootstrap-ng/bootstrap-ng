@@ -514,6 +514,20 @@ describe('BsComboboxInput', () => {
       expect(host.language.value).toBeNull();
     });
 
+    it('returns false from removeValue() for a value it could not remove', async () => {
+      const { fixture, host } = await setup({ multiple: true });
+      const combobox = instance(fixture);
+      host.language.setValue(['en', 'de', 'fr']);
+      await fixture.whenStable();
+      // German is a disabled option, so its chip can't be removed.
+      expect(combobox.removeValue('de')).toBe(false);
+      expect(host.language.value).toEqual(['en', 'de', 'fr']);
+      host.language.disable();
+      await fixture.whenStable();
+      expect(combobox.removeValue('en')).toBe(false);
+      expect(host.language.value).toEqual(['en', 'de', 'fr']);
+    });
+
     it('replaces the value with add() when single', async () => {
       const { fixture, input, host } = await setup();
       const combobox = instance(fixture);
