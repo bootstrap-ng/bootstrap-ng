@@ -21,6 +21,8 @@ class NavHost {
 
 @Component({
   imports: [BsNavOverflow],
+  // Unit tests load no Bootstrap CSS.
+  styles: '.d-none { display: none !important; }',
   template: `
     <div bsNavOverflow [style.width.px]="width()" (overflowChange)="count = $event">
       <ul class="nav" style="display: flex; flex-wrap: nowrap" [style.gap.px]="gap()">
@@ -28,6 +30,7 @@ class NavHost {
           <li
             class="nav-item"
             [class.nav-overflow-keep]="label === 'Home'"
+            [class.d-none]="label === hidden()"
             style="width: 100px; flex-shrink: 0">
             <a class="nav-link" href="#" (click)="$event.preventDefault(); clicked = label">{{
               label
@@ -42,6 +45,7 @@ class OverflowHost {
   labels = ['Home', 'Docs', 'Blog', 'About', 'Help'];
   readonly width = signal(1000);
   readonly gap = signal(0);
+  readonly hidden = signal<string | null>(null);
   count = 0;
   clicked: string | null = null;
 }
@@ -72,7 +76,7 @@ describe('BsNavOverflow', () => {
     const root: HTMLElement = fixture.nativeElement;
     const visible = () =>
       Array.from(root.querySelectorAll<HTMLElement>('.nav > .nav-item:not(.nav-overflow-item)'))
-        .filter((item) => !item.classList.contains('d-none'))
+        .filter((item) => getComputedStyle(item).display !== 'none')
         .map((item) => item.textContent.trim());
     const more = () => root.querySelector<HTMLElement>('.nav-overflow-item')!;
     return { fixture, host: fixture.componentInstance, root, visible, more };
@@ -111,6 +115,45 @@ describe('BsNavOverflow', () => {
     expect(visible().length + copies.length).toBe(5);
     copies.at(-1)!.click();
     expect(host.clicked).toBe('Help');
+  });
+
+  it('leaves items hidden by the app out, and measures again when they are shown or hidden', async () => {
+    const { fixture, host, root, visible, more } = await setup();
+    await vi.waitFor(() => expect(more()).toBeTruthy());
+    const copies = () =>
+      Array.from(more().querySelectorAll<HTMLElement>('.menu .menu-item')).map((copy) =>
+        copy.textContent.trim(),
+      );
+    const help = () =>
+      Array.from(root.querySelectorAll<HTMLElement>('.nav > .nav-item')).find(
+        (item) => item.textContent.trim() === 'Help',
+      )!;
+
+    // Help overflows, then the app hides it: it leaves the menu and stays hidden.
+    host.width.set(320);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(copies()).toContain('Help'));
+    host.hidden.set('Help');
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(copies()).not.toContain('Help'));
+    expect(getComputedStyle(help()).display).toBe('none');
+
+    // With room for everything else, the hidden item still stays hidden.
+    host.width.set(1000);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(host.count).toBe(0));
+    expect(visible()).toEqual(['Home', 'Docs', 'Blog', 'About']);
+    expect(getComputedStyle(help()).display).toBe('none');
+
+    // Showing it again counts it in the next measurement.
+    host.width.set(420);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(visible()).toHaveLength(4));
+    expect(host.count).toBe(0);
+    host.hidden.set(null);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(copies()).toContain('Help'));
+    expect(host.count).toBeGreaterThan(0);
   });
 
   it('positions the menu with the menuStrategy from the config', async () => {
@@ -276,7 +319,7 @@ describe('BsNavOverflow options', () => {
       .injector.get(BsNavOverflow);
     const visible = () =>
       Array.from(root.querySelectorAll<HTMLElement>('.nav > .nav-item:not(.nav-overflow-item)'))
-        .filter((item) => !item.classList.contains('d-none'))
+        .filter((item) => getComputedStyle(item).display !== 'none')
         .map((item) => item.querySelector('.nav-link')!.textContent.trim());
     const entries = () =>
       Array.from(more().querySelectorAll<HTMLElement>('.nav-overflow-menu > *')).map((entry) => ({
@@ -396,12 +439,12 @@ describe('BsNavOverflow options', () => {
     const { fixture, host, root, settle } = await setup();
     host.collapseBelow.set(2000);
     await settle();
-    expect(root.querySelectorAll('.nav-item.d-none')).toHaveLength(5);
+    expect(root.querySelectorAll('.nav-item[data-bs-nav-overflow]')).toHaveLength(5);
     const items = Array.from(root.querySelectorAll<HTMLElement>('.nav > .nav-item'));
     host.shown.set(false);
     await fixture.whenStable();
     expect(root.querySelector('.nav-overflow-item')).toBeNull();
-    expect(items.filter((item) => item.classList.contains('d-none'))).toHaveLength(0);
+    expect(items.filter((item) => item.style.display)).toHaveLength(0);
     expect(items.some((item) => item.dataset['bsNavOverflow'])).toBe(false);
   });
 
