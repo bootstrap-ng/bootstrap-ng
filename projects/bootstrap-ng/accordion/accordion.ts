@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -97,6 +98,9 @@ export class BsAccordion {
 export class BsAccordionItem {
   private readonly element = inject<ElementRef<HTMLDetailsElement>>(ElementRef).nativeElement;
   private readonly accordion = inject(BsAccordion, { optional: true });
+  private animation: Animation | null = null;
+  /** Set once the item has painted, so the toggle event of an item that starts open is not animated. */
+  private painted = false;
 
   /** Whether the item is open. Supports two-way binding with `[(open)]`. */
   // eslint-disable-next-line @angular-eslint/no-input-rename -- `open` state pattern, see AGENTS.md
@@ -110,6 +114,12 @@ export class BsAccordionItem {
   protected readonly groupName = computed(() =>
     this.accordion?.exclusive() ? this.accordion.name() : null,
   );
+
+  constructor() {
+    afterNextRender(() => {
+      setTimeout(() => (this.painted = true));
+    });
+  }
 
   show(): void {
     this.setOpen(true);
@@ -133,7 +143,125 @@ export class BsAccordionItem {
   protected onToggle(): void {
     // Sync with the browser, which also closes other items in an exclusive group.
     this.setOpen(this.element.open);
+    this.animatePanel();
   }
+
+  /**
+   * Bootstrap animates the panel's `block-size` between `0` and `auto`, which needs
+   * `interpolate-size`. Where the browser lacks it, such as Safari and Firefox, the
+   * transition holds the old size and then jumps. There, this shows the panel at full
+   * size without its transition and animates the item's own height instead, since
+   * Safari cannot animate `::details-content` with the Web Animations API. It uses
+   * Bootstrap's duration and easing, so reduced motion, which has no transition, stays
+   * still.
+   */
+  private animatePanel(): void {
+    if (!panelNeedsFallback()) {
+      return;
+    }
+    const element = this.element;
+    const panel = () => getComputedStyle(element, '::details-content');
+    const timing = transitionTiming(panel(), 'block-size');
+    if (!timing || !this.painted) {
+      return;
+    }
+
+    const current = this.animation ? element.getBoundingClientRect().height : null;
+    this.animation?.cancel();
+    addFallbackStyles(element);
+    element.classList.add(FROZEN_CLASS, SHOWN_CLASS);
+    const openHeight = element.getBoundingClientRect().height;
+    const closedHeight = this.closedHeight();
+    const [from, to] = element.open ? [closedHeight, openHeight] : [openHeight, closedHeight];
+
+    element.style.overflow = 'clip';
+    const animation = element.animate({ blockSize: [`${current ?? from}px`, `${to}px`] }, timing);
+    this.animation = animation;
+    const done = () => {
+      if (this.animation !== animation) {
+        return;
+      }
+      this.animation = null;
+      element.style.removeProperty('overflow');
+      // Drop the full size first and apply it while transitions are still off, so
+      // Bootstrap's transition does not replay.
+      element.classList.remove(SHOWN_CLASS);
+      panel().getPropertyValue('block-size');
+      element.classList.remove(FROZEN_CLASS);
+    };
+    animation.onfinish = done;
+    animation.oncancel = done;
+  }
+
+  /** Height of the item with its panel shut: down to the bottom of the `<summary>`. */
+  private closedHeight(): number {
+    const element = this.element;
+    const summary = element.querySelector(':scope > summary');
+    const box = element.getBoundingClientRect();
+    if (!summary) {
+      return 0;
+    }
+    const style = getComputedStyle(element);
+    return (
+      summary.getBoundingClientRect().bottom -
+      box.top +
+      (Number.parseFloat(style.paddingBlockEnd) || 0) +
+      (Number.parseFloat(style.borderBlockEndWidth) || 0)
+    );
+  }
+}
+
+const FROZEN_CLASS = 'bs-accordion-frozen';
+const SHOWN_CLASS = 'bs-accordion-shown';
+const styledRoots = new WeakSet<Document | ShadowRoot>();
+
+/** Adds the rules that turn off the panel's transition and show it while the item animates. */
+function addFallbackStyles(element: Element): void {
+  const root = element.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot) || styledRoots.has(root)) {
+    return;
+  }
+  styledRoots.add(root);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `.${FROZEN_CLASS}::details-content{transition:none!important}` +
+      `.${SHOWN_CLASS}::details-content{block-size:auto!important;content-visibility:visible!important}`,
+  );
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+}
+
+/** Duration and easing of the transition of `property`, or `null` when it has none. */
+function transitionTiming(
+  style: CSSStyleDeclaration,
+  property: string,
+): { duration: number; easing: string; delay: number } | null {
+  const list = (value: string) => value.split(/,(?![^(]*\))/).map((item) => item.trim());
+  const properties = list(style.transitionProperty);
+  const index = properties.findIndex((name) => name === property || name === 'all');
+  if (index < 0) {
+    return null;
+  }
+  const pick = (values: string[]) => values[index % values.length] ?? '';
+  const milliseconds = (value: string) =>
+    Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000) || 0;
+  const duration = milliseconds(pick(list(style.transitionDuration)));
+  if (duration <= 0) {
+    return null;
+  }
+  return {
+    duration,
+    easing: pick(list(style.transitionTimingFunction)) || 'ease',
+    delay: milliseconds(pick(list(style.transitionDelay))),
+  };
+}
+
+/** Whether the browser styles `::details-content` but cannot animate it to `auto`. */
+function panelNeedsFallback(): boolean {
+  return (
+    typeof CSS !== 'undefined' &&
+    CSS.supports('selector(::details-content)') &&
+    !CSS.supports('interpolate-size', 'allow-keywords')
+  );
 }
 
 /** Header of an accordion item. Apply it to the `<summary>` element. */
