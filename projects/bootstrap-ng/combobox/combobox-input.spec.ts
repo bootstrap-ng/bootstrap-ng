@@ -619,6 +619,29 @@ describe('BsComboboxInput', () => {
       expect(active()).toEqual([false, false]);
     });
 
+    it('leaves arrow keys with Alt, Ctrl or Cmd to the browser', async () => {
+      const { fixture, input, chips, host } = await setup({ multiple: true });
+      host.language.setValue(['en', 'fr', 'ja']);
+      await fixture.whenStable();
+      input.focus();
+      input.setSelectionRange(0, 0);
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        expect(key(input, 'ArrowLeft', { [modifier]: true }).defaultPrevented).toBe(false);
+      }
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(input);
+
+      chips()[1].focus();
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        for (const name of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+          expect(key(chips()[1], name, { [modifier]: true }).defaultPrevented).toBe(false);
+        }
+      }
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(chips()[1]);
+      expect(chips().some((chip) => chip.classList.contains('active'))).toBe(false);
+    });
+
     it('swaps the arrow keys between chips in right-to-left layouts', async () => {
       const { fixture, field, input, press, chips, host } = await setup({ multiple: true });
       field.dir = 'rtl';
