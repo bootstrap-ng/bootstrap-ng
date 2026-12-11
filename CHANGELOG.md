@@ -2,7 +2,7 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.16 - 2026-12-11
 
 - Accordion: panels animate open and shut in browsers without `interpolate-size`, such as Safari and Firefox.
 - Alert: new `role` input (and config default) sets `'alert'`, `'status'`, `'note'` or `null` for no role, so alerts on the page when it loads don't interrupt screen reader users.
