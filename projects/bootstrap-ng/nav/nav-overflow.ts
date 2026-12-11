@@ -96,7 +96,8 @@ export function provideBsNavOverflowConfig(config: Partial<BsNavOverflowConfig>)
 /**
  * Moves the links of a `.nav` that do not fit into a "More" menu (the Priority+
  * pattern). Put it on a wrapper around the `.nav`: the wrapper's width decides what
- * fits. Add `.nav-overflow-keep` to items that must stay visible. The menu shows copies
+ * fits. Add `.nav-overflow-keep` to items that must stay visible. Items you hide, for
+ * example with `.d-none`, stay hidden and out of the menu. The menu shows copies
  * of the links; choosing one clicks the original, so `routerLink` and click handlers
  * keep working.
  *
@@ -140,6 +141,7 @@ export class BsNavOverflow {
   readonly overflowChange = output<number>();
 
   private more: ComponentRef<BsNavOverflowMore> | null = null;
+  private mutations: MutationObserver | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -182,9 +184,20 @@ export class BsNavOverflow {
 
       const resize = new ResizeObserver(() => this.update());
       resize.observe(this.element);
-      // Recalculate when items are added or removed, for example by an `@for`.
-      const mutations = new MutationObserver(() => this.update());
-      mutations.observe(nav, { childList: true });
+      // Recalculate when items are added or removed, for example by an `@for`, or
+      // shown and hidden, for example with `.d-none`.
+      const mutations = new MutationObserver((records) => {
+        if (records.some((record) => this.affectsLayout(nav, record))) {
+          this.update();
+        }
+      });
+      mutations.observe(nav, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden'],
+      });
+      this.mutations = mutations;
       this.update();
 
       const more = this.more;
@@ -246,10 +259,14 @@ export class BsNavOverflow {
     const menu = more.instance.menuElement().nativeElement as HTMLElement;
     for (const item of overflowing) {
       menu.append(...this.menuEntries(item));
-      item.classList.add('d-none');
+      // An inline style rather than `.d-none`, so a `.d-none` the app adds or removes
+      // is never mistaken for ours.
+      item.style.setProperty('display', 'none', 'important');
       item.dataset['bsNavOverflow'] = 'true';
     }
     moreItem.classList.toggle('d-none', overflowing.length === 0);
+    // The changes above are ours, not the app's, so they need no new measurement.
+    this.mutations?.takeRecords();
     if (overflowing.length !== this.overflowCount()) {
       this.overflowCount.set(overflowing.length);
       this.overflowChange.emit(overflowing.length);
@@ -264,9 +281,24 @@ export class BsNavOverflow {
     const nav = this.nav();
     return nav
       ? Array.from(nav.querySelectorAll<HTMLElement>(':scope > .nav-item')).filter(
-          (item) => !item.classList.contains('nav-overflow-item'),
+          (item) =>
+            !item.classList.contains('nav-overflow-item') &&
+            getComputedStyle(item).display !== 'none',
         )
       : [];
+  }
+
+  /** Whether a mutation adds, removes, shows or hides an item of the nav. */
+  private affectsLayout(nav: HTMLElement, record: MutationRecord): boolean {
+    const target = record.target as HTMLElement;
+    if (record.type === 'childList') {
+      return target === nav;
+    }
+    return (
+      target.parentElement === nav &&
+      target.classList.contains('nav-item') &&
+      !target.classList.contains('nav-overflow-item')
+    );
   }
 
   private availableWidth(): number {
@@ -334,11 +366,11 @@ export class BsNavOverflow {
     if (more) {
       (more.instance.menuElement().nativeElement as HTMLElement).replaceChildren();
     }
-    for (const item of this.items()) {
-      if (item.dataset['bsNavOverflow']) {
-        item.classList.remove('d-none');
-        delete item.dataset['bsNavOverflow'];
-      }
+    const nav = this.nav();
+    for (const item of nav?.querySelectorAll<HTMLElement>(':scope > [data-bs-nav-overflow]') ??
+      []) {
+      item.style.removeProperty('display');
+      delete item.dataset['bsNavOverflow'];
     }
     (more?.location.nativeElement as HTMLElement | undefined)?.classList.remove('d-none');
   }
