@@ -102,6 +102,23 @@ describe('BsRating', () => {
     expect(host.getAttribute('aria-valuenow')).toBe('5');
   });
 
+  it('leaves keys with Alt, Ctrl or Cmd to the browser', async () => {
+    const { host, component } = await setup();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const name of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+        const event = new KeyboardEvent('keydown', {
+          key: name,
+          bubbles: true,
+          cancelable: true,
+          [modifier]: true,
+        });
+        host.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(component.value()).toBe(3);
+      }
+    }
+  });
+
   it('steps by half a star with allowHalf', async () => {
     const { fixture, host, component } = await setup();
     component.half.set(true);
