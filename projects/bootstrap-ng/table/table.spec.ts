@@ -401,6 +401,20 @@ describe('BsTable', () => {
     expect(host.columns()[0].width).toBe(210);
     table.dir = '';
 
+    // Shortcuts such as Alt+Left (Back) are left to the browser.
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+        [modifier]: true,
+      });
+      handle.dispatchEvent(event);
+      await fixture.whenStable();
+      expect(event.defaultPrevented).toBe(false);
+      expect(host.columns()[0].width).toBe(210);
+    }
+
     const th = handle.closest('th')!;
     const start = th.getBoundingClientRect().width;
     const rect = handle.getBoundingClientRect();
