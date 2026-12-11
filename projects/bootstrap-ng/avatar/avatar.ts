@@ -1,4 +1,13 @@
-import { booleanAttribute, Component, computed, input, linkedSignal } from '@angular/core';
+import {
+  afterEveryRender,
+  booleanAttribute,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
 import { BsTheme, themeClass } from 'bootstrap-ng/util';
 
 /** Presence shown by a `bsAvatar` status indicator. */
@@ -20,7 +29,7 @@ export type BsAvatarStatus = 'online' | 'offline' | 'busy' | 'away';
   template: `
     @if (src() && !failed()) {
       <!-- eslint-disable-next-line @angular-eslint/template/prefer-ngsrc -- user images of unknown size, sized by CSS -->
-      <img class="avatar-img" [src]="src()" [alt]="alt()" (error)="failed.set(true)" />
+      <img #img class="avatar-img" [src]="src()" [alt]="alt()" (error)="failed.set(true)" />
     } @else {
       <ng-content />
     }
@@ -50,6 +59,7 @@ export class BsAvatar {
   readonly statusLabel = input<string | null>(null);
 
   protected readonly failed = linkedSignal({ source: this.src, computation: () => false });
+  private readonly img = viewChild<ElementRef<HTMLImageElement>>('img');
   protected readonly defaultLabels: Record<BsAvatarStatus, string> = {
     online: 'Online',
     offline: 'Offline',
@@ -69,4 +79,27 @@ export class BsAvatar {
       .filter(Boolean)
       .join(' '),
   );
+
+  /** The image address last checked for a failure that happened before hydration. */
+  private checkedSrc: string | null = null;
+
+  constructor() {
+    // An image rendered on the server can fail before hydration adds the `error`
+    // listener, and `error` isn't replayed, so look at the image after rendering.
+    afterEveryRender({
+      read: () => {
+        const img = this.img()?.nativeElement;
+        if (!img?.complete || img.naturalWidth > 0 || img.src === this.checkedSrc) {
+          return;
+        }
+        this.checkedSrc = img.src;
+        // SVGs without a size also have no natural width, but they decode.
+        img.decode().catch(() => {
+          if (img.isConnected && img.complete && img.naturalWidth === 0) {
+            this.failed.set(true);
+          }
+        });
+      },
+    });
+  }
 }
