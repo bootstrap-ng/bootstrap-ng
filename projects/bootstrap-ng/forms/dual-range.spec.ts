@@ -216,6 +216,7 @@ describe('BsDualRange', () => {
       [min]="min()"
       [max]="max()"
       [step]="step()"
+      [minGap]="minGap()"
       [disabled]="disabled()"
       [style.--bs-range-thumb-width]="thumbWidth()"
       [(value)]="value"></div>
@@ -226,6 +227,7 @@ class ValueHost {
   readonly min = signal(0);
   readonly max = signal(100);
   readonly step = signal(1);
+  readonly minGap = signal(0);
   readonly disabled = signal(false);
   readonly thumbWidth = signal<string | null>(null);
   readonly value = signal<BsDualRangeValue>([20, 80]);
@@ -315,6 +317,44 @@ describe('BsDualRange track presses', () => {
     await fixture.whenStable();
     expect(press(0.1).defaultPrevented).toBe(false);
     expect(host.value()).toEqual([20, 80]);
+  });
+
+  it('keeps decimal steps free of floating-point noise', async () => {
+    const { fixture, start, host, press } = await setup();
+    host.max.set(1);
+    host.step.set(0.1);
+    host.minGap.set(0.1);
+    host.value.set([0.2, 0.8]);
+    await fixture.whenStable();
+    // 3 × 0.1 is 0.30000000000000004 in floating point.
+    press(0.3);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([0.3, 0.8]);
+    // 0.8 − 0.1 is 0.7000000000000001.
+    start.value = '0.8';
+    start.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(host.value()).toEqual([0.7, 0.8]);
+    expect(start.value).toBe('0.7');
+  });
+
+  it('keeps minGap for values off the step grid', async () => {
+    const { fixture, start, end, host } = await setup();
+    host.max.set(10);
+    host.minGap.set(2);
+    host.value.set([2.4, 5.4]);
+    await fixture.whenStable();
+    // The end thumb stops minGap above the start, not at the nearest whole number.
+    end.value = '3';
+    end.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(host.value()).toEqual([2.4, 4.4]);
+    host.value.set([2.4, 5.6]);
+    await fixture.whenStable();
+    start.value = '5';
+    start.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(host.value()).toEqual([3.6, 5.6]);
   });
 
   it('falls back to a step of 1 when step is not positive', async () => {
