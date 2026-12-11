@@ -8,6 +8,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Popover and tooltip: with `trigger="click focus"`, a second click on the trigger closes the tip even though the trigger still has focus.
 - Nav overflow: items the app hides, for example with `.d-none`, stay hidden and out of the "More" menu, and showing or hiding an item measures the nav again.
 - Avatar: with server-side rendering, an image that fails to load before the page hydrates now falls back to the initials.
+- File dropzone: sizes that round up to 1,000 of a unit show in the next unit, such as “1 MB” instead of “1,000 kB”.
 
 ## 6.0.0-alpha.16 - 2026-12-11
 
