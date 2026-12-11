@@ -11,6 +11,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - File dropzone: sizes that round up to 1,000 of a unit show in the next unit, such as “1 MB” instead of “1,000 kB”.
 - Tabs: tab keys with spaces, such as `bsTab="my account"`, give valid tab and pane ids, so `aria-controls` and `aria-labelledby` point at one element.
 - Combobox: `removeValue()` returns `false` when the value's chip is disabled or the combobox is disabled, as it removes nothing.
+- Datepicker: typed dates in formats with two-digit years of other calendars, such as Thai short dates (`27/11/69`), are read as the right year.
 
 ## 6.0.0-alpha.16 - 2026-12-11
 

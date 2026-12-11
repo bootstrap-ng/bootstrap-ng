@@ -79,6 +79,27 @@ describe('parseFormattedDate', () => {
     }
   });
 
+  it('reads two-digit years of calendars other than the Gregorian', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 5, 1));
+      // Thai short dates show the last two digits of the Buddhist year (2569 is 2026).
+      const thai: Intl.DateTimeFormatOptions = { dateStyle: 'short' };
+      expect(parseFormattedDate('27/11/69', 'th-TH', thai)).toBe('2026-11-27');
+      expect(parseFormattedDate('9/5/42', 'th-TH', thai)).toBe('1999-05-09');
+      const roc: Intl.DateTimeFormatOptions = {
+        calendar: 'roc',
+        era: 'long',
+        year: '2-digit',
+        month: 'numeric',
+        day: 'numeric',
+      };
+      expect(parseFormattedDate('民國15/11/27', 'zh-TW', roc)).toBe('2026-11-27');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects era years past 9999 and options Intl refuses', () => {
     const japanese: Intl.DateTimeFormatOptions = { calendar: 'japanese', dateStyle: 'long' };
     expect(parseFormattedDate('令和9999年1月1日', 'ja-JP', japanese)).toBeNull();
