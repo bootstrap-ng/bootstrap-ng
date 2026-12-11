@@ -601,7 +601,8 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       return;
     }
     this.anchor = index;
-    this.selectedChips.set(new Set([index]));
+    // A chip that can't be removed takes focus but is never selected for removal.
+    this.selectedChips.set(this.chips()[index]?.disabled ? this.emptySet : new Set([index]));
   }
 
   /** Deselects every chip. */

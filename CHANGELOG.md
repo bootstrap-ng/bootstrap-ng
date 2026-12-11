@@ -11,6 +11,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Rating: arrow keys, Home, End and Delete with Alt, Ctrl or Cmd are left to the browser, so Alt+Left goes back instead of changing the rating.
 - Menu: arrow keys with Alt, Ctrl or Cmd in submenus are left to the browser, so Alt+Left goes back instead of closing the submenu.
 - Table: column resize handles leave arrow keys with Alt, Ctrl or Cmd to the browser, so Alt+Left goes back instead of resizing the column.
+- Combobox: chips of disabled options in `bsComboboxInput` take focus after a removal or arrow key but are no longer marked as selected for removal.
 
 ## 6.0.0-alpha.15 - 2026-12-09
 
