@@ -55,6 +55,16 @@ class InteractiveHost {
 })
 class FocusHost {}
 
+@Component({
+  imports: [BsPopover],
+  template: `
+    <div style="position: fixed; top: -1000px">
+      <button type="button" bsPopover="Click or focus" trigger="click focus">Toggle</button>
+    </div>
+  `,
+})
+class ClickFocusHost {}
+
 describe('BsPopover', () => {
   async function setup() {
     const fixture = TestBed.createComponent(Host);
@@ -87,6 +97,29 @@ describe('BsPopover', () => {
     await vi.waitFor(() => expect(popover()).toBeNull());
     await fixture.whenStable();
     expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes on a second click with trigger="click focus" while the trigger keeps focus', async () => {
+    const fixture = TestBed.createComponent(ClickFocusHost);
+    await fixture.whenStable();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    // A mouse press focuses the button before the click.
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(popover()?.classList).toContain('show'));
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+
+    button.click();
+    await vi.waitFor(() => expect(popover()).toBeNull());
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    // The next click opens it again.
+    button.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(popover()?.classList).toContain('show'));
   });
 
   it('leaves out the header without a title', async () => {

@@ -319,7 +319,10 @@ export abstract class BsFloatingTip implements OnDestroy {
       return;
     }
     if (this.isOpen() && this.activeTriggers.has('click')) {
+      // A second click closes the tip even though the trigger still has focus, as with
+      // `trigger="click focus"`. Only a pointer still over the trigger keeps it open.
       this.activeTriggers.delete('click');
+      this.activeTriggers.delete('focus');
       if (this.activeTriggers.size === 0) {
         this.leave(false);
       }
