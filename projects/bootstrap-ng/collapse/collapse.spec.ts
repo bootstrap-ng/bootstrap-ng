@@ -60,7 +60,10 @@ describe('BsCollapse', () => {
     const collapse = fixture.debugElement.children[2].injector.get(BsCollapse);
     const hidden = vi.fn();
     collapse.hidden.subscribe(hidden);
-    content.style.transition = 'opacity 0.1s';
+    // Wait for the first-frame `transition: none` to clear, or it wipes the inline style.
+    await vi.waitFor(() => expect(content.style.transition).toBe(''));
+    // Long enough that a slow runner can't finish the opening transition before `hide()`.
+    content.style.transition = 'opacity 0.5s';
 
     collapse.show();
     await fixture.whenStable();
@@ -71,7 +74,7 @@ describe('BsCollapse', () => {
     collapse.hide();
     await fixture.whenStable();
     expect(host.open()).toBe(false);
-    await vi.waitFor(() => expect(hidden).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(hidden).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(host.shown).toBe(0);
   });
 
