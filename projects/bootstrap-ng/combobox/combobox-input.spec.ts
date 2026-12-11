@@ -590,6 +590,35 @@ describe('BsComboboxInput', () => {
       expect(host.language.value).toEqual(['de']);
     });
 
+    it('never selects the chip of a disabled option for removal', async () => {
+      const { fixture, input, press, chips, host } = await setup({ multiple: true });
+      host.language.setValue(['en', 'de', 'fr']);
+      await fixture.whenStable();
+      const active = () => chips().map((c) => c.classList.contains('active'));
+
+      // Removing a chip focuses the disabled one that takes its place.
+      await press(chips()[0], 'Backspace');
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      expect(host.language.value).toEqual(['de', 'fr']);
+      expect(document.activeElement).toBe(chips()[0]);
+      expect(active()).toEqual([false, false]);
+      expect(chips()[0].hasAttribute('aria-description')).toBe(false);
+
+      // Arrow keys move onto it without selecting it.
+      await press(chips()[1], 'ArrowLeft');
+      expect(document.activeElement).toBe(chips()[0]);
+      expect(active()).toEqual([false, false]);
+
+      // Backspace in the empty field moves to a disabled last chip without selecting it.
+      host.language.setValue(['fr', 'de']);
+      await fixture.whenStable();
+      input.focus();
+      await press(input, 'Backspace');
+      expect(document.activeElement).toBe(chips()[1]);
+      expect(active()).toEqual([false, false]);
+    });
+
     it('swaps the arrow keys between chips in right-to-left layouts', async () => {
       const { fixture, field, input, press, chips, host } = await setup({ multiple: true });
       field.dir = 'rtl';
