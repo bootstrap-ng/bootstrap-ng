@@ -1153,6 +1153,10 @@ export class BsTable<T> {
   }
 
   protected resizeKey(event: KeyboardEvent, column: BsTableColumn<T>, th: HTMLElement): void {
+    // Leave shortcuts such as Alt+Left (Back) to the browser.
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
     const step = event.shiftKey ? 50 : 10;
     const width = column.width ?? th.getBoundingClientRect().width;
     // The handle sits on the column's end edge, so in right-to-left layouts ArrowLeft widens it.
