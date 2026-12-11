@@ -18,6 +18,21 @@ describe('formatFileSize', () => {
     expect(formatFileSize(3e15)).toBe('3,000 TB');
   });
 
+  it('moves to the next unit when rounding reaches 1,000', () => {
+    expect(formatFileSize(999_999)).toBe('1 MB');
+    expect(formatFileSize(999_949)).toBe('999.9 kB');
+    expect(formatFileSize(999_950_000)).toBe('1 GB');
+    expect(formatFileSize(999)).toBe('999 bytes');
+  });
+
+  it('never shows 1,000 or more of a unit below terabytes', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 999e12 }), (bytes) => {
+        expect(formatFileSize(bytes)).not.toMatch(/^1,\d{3}(\.\d)? (bytes|kB|MB|GB)$/);
+      }),
+    );
+  });
+
   it('formats any size in one of its units', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER }), (bytes) => {

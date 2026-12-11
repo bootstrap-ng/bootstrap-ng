@@ -43,7 +43,8 @@ const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
 export function formatFileSize(bytes: number, locale = 'en-US'): string {
   let size = bytes;
   let unit = 0;
-  while (size >= 1000 && unit < UNITS.length - 1) {
+  // Compare the size as it is shown, rounded to one decimal, so 999,999 bytes is “1 MB”, not “1,000 kB”.
+  while (Math.round(size * 10) / 10 >= 1000 && unit < UNITS.length - 1) {
     size /= 1000;
     unit++;
   }
