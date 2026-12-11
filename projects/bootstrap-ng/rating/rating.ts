@@ -235,7 +235,8 @@ export class BsRating extends BsValueControl<number> {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (!this.interactive()) {
+    // Leave shortcuts such as Alt+Left (Back) to the browser.
+    if (!this.interactive() || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
     const step = this.step();
