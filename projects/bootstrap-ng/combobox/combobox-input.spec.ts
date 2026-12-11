@@ -436,6 +436,185 @@ describe('BsComboboxInput', () => {
       expect(host.language.value).toEqual(['Rust']);
     });
   });
+
+  describe('edge cases', () => {
+    function instance(fixture: { debugElement: import('@angular/core').DebugElement }) {
+      return fixture.debugElement
+        .query(
+          (el) =>
+            el.nativeElement instanceof HTMLElement &&
+            el.nativeElement.matches('[bsComboboxInput]'),
+        )
+        .injector.get(BsComboboxInput);
+    }
+
+    it('closes the menu with Escape, then drops the typed text', async () => {
+      const { root, input, menu, type, press } = await setup({ multiple: true });
+      const outer = vi.fn();
+      root.addEventListener('keydown', outer);
+      await type('fre');
+      expect(menu.classList).toContain('show');
+
+      const first = await press(input, 'Escape');
+      expect(first.defaultPrevented).toBe(true);
+      expect(menu.classList).not.toContain('show');
+      // A surrounding dialog stays open.
+      expect(outer).not.toHaveBeenCalled();
+      expect(input.value).toBe('fre');
+
+      const second = await press(input, 'Escape');
+      expect(second.defaultPrevented).toBe(true);
+      expect(outer).toHaveBeenCalledTimes(1);
+      expect(input.value).toBe('');
+
+      expect((await press(input, 'Escape')).defaultPrevented).toBe(false);
+    });
+
+    it('ignores keys while an input method is composing', async () => {
+      const { input, options, press, host } = await setup();
+      input.focus();
+      await press(input, 'ArrowDown');
+      expect(options[0].classList).toContain('active');
+      await press(input, 'Enter', { isComposing: true });
+      expect(host.language.value).toBeNull();
+    });
+
+    it('starts the highlight at the selected option, or the last one with ArrowUp', async () => {
+      const { fixture, input, options, press, host } = await setup();
+      input.focus();
+      await press(input, 'ArrowUp');
+      expect(options[2].classList).toContain('active');
+      await press(input, 'Escape');
+
+      host.language.setValue('fr');
+      await fixture.whenStable();
+      await press(input, 'ArrowUp');
+      expect(options[1].classList).toContain('active');
+    });
+
+    it('highlights nothing when the search hides every option', async () => {
+      const { input, menu, type, press } = await setup();
+      await type('zz');
+      const event = await press(input, 'ArrowDown');
+      expect(event.defaultPrevented).toBe(true);
+      expect(menu.querySelector('.active')).toBeNull();
+      expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    });
+
+    it('does nothing from code or the keyboard while disabled', async () => {
+      const { fixture, input, menu, press, host } = await setup();
+      const combobox = instance(fixture);
+      host.language.disable();
+      await fixture.whenStable();
+      combobox.select('en');
+      expect(combobox.add('fr')).toBe(false);
+      combobox.show();
+      await press(input, 'ArrowDown');
+      expect(menu.classList).not.toContain('show');
+      expect(host.language.value).toBeNull();
+    });
+
+    it('replaces the value with add() when single', async () => {
+      const { fixture, input, host } = await setup();
+      const combobox = instance(fixture);
+      expect(combobox.add('fr')).toBe(true);
+      await fixture.whenStable();
+      expect(host.language.value).toBe('fr');
+      expect(input.value).toBe('French');
+      expect(combobox.add('fr')).toBe(false);
+    });
+
+    it('treats a value that is not an array as empty when multiple', async () => {
+      const { fixture, chips, host } = await setup({ multiple: true });
+      host.language.setValue('en');
+      await fixture.whenStable();
+      expect(chips()).toHaveLength(0);
+      expect(instance(fixture).isSelected('en')).toBe(false);
+    });
+
+    it('keeps text the separator splits off when it matches no option', async () => {
+      const { input, type, host } = await setup({ multiple: true, separator: ',' });
+      await type('french, ,rust,ja');
+      expect(host.language.value).toEqual(['fr']);
+      expect(input.value).toBe('rust,ja');
+    });
+
+    it('keeps the typed text while focus moves into the menu', async () => {
+      const { fixture, input, options, type, host } = await setup({
+        multiple: true,
+        allowCustom: true,
+        createOnBlur: true,
+      });
+      await type('Rust');
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: options[0] }));
+      await fixture.whenStable();
+      expect(host.language.value).toEqual([]);
+      expect(host.language.touched).toBe(false);
+      expect(input.value).toBe('Rust');
+    });
+
+    it('skips chips of disabled options when selecting and removing', async () => {
+      const { fixture, input, press, chips, host } = await setup({ multiple: true });
+      host.language.setValue(['en', 'de', 'fr']);
+      await fixture.whenStable();
+      expect(chips()[1].classList).toContain('disabled');
+      expect(chips()[1].getAttribute('aria-disabled')).toBe('true');
+      expect(chips()[1].querySelector('button')!.disabled).toBe(true);
+
+      chips()[1].click();
+      await fixture.whenStable();
+      expect(chips().some((c) => c.classList.contains('active'))).toBe(false);
+
+      chips()[0].click();
+      await fixture.whenStable();
+      chips()[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+      await fixture.whenStable();
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([true, false, true]);
+
+      // Ctrl+click toggles a chip out of the selection.
+      chips()[2].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      await fixture.whenStable();
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([true, false, false]);
+
+      input.focus();
+      await press(input, 'a', { ctrlKey: true });
+      expect(chips().map((c) => c.classList.contains('active'))).toEqual([true, false, true]);
+      await press(chips()[0], 'Backspace');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(host.language.value).toEqual(['de']);
+      expect(document.activeElement).toBe(chips()[0]);
+
+      // Only the disabled chip is left: Backspace on it removes nothing.
+      await press(chips()[0], 'Backspace');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(host.language.value).toEqual(['de']);
+    });
+
+    it('swaps the arrow keys between chips in right-to-left layouts', async () => {
+      const { fixture, field, input, press, chips, host } = await setup({ multiple: true });
+      field.dir = 'rtl';
+      host.language.setValue(['en', 'fr']);
+      await fixture.whenStable();
+      input.focus();
+      input.setSelectionRange(0, 0);
+      await press(input, 'ArrowLeft');
+      expect(document.activeElement).toBe(input);
+      await press(input, 'ArrowRight');
+      expect(document.activeElement).toBe(chips()[1]);
+      await press(chips()[1], 'ArrowRight');
+      expect(document.activeElement).toBe(chips()[0]);
+      await press(chips()[0], 'ArrowLeft');
+      await press(chips()[1], 'ArrowLeft');
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('leaves the field alone when there are no chips to move to', async () => {
+      const { input, press } = await setup({ multiple: true });
+      input.focus();
+      expect((await press(input, 'Backspace')).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(input);
+    });
+  });
 });
 
 @Component({

@@ -63,4 +63,27 @@ describe('parseFormattedDate', () => {
       expect(parseFormattedDate(text, locale, options)).toBeNull();
     },
   );
+
+  it('reads two-digit years within 80 years before and 20 after the current year', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 5, 1));
+      const short: Intl.DateTimeFormatOptions = { dateStyle: 'short' };
+      expect(parseFormattedDate('1/2/46', 'en-US', short)).toBe('2046-01-02');
+      expect(parseFormattedDate('1/2/47', 'en-US', short)).toBe('1947-01-02');
+      expect(parseFormattedDate('1/2/00', 'en-US', short)).toBe('2000-01-02');
+      // Four digits are taken as they are.
+      expect(parseFormattedDate('1/2/2099', 'en-US', short)).toBe('2099-01-02');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects era years past 9999 and options Intl refuses', () => {
+    const japanese: Intl.DateTimeFormatOptions = { calendar: 'japanese', dateStyle: 'long' };
+    expect(parseFormattedDate('令和9999年1月1日', 'ja-JP', japanese)).toBeNull();
+    expect(
+      parseFormattedDate('11/27/2026', 'en-US', { ...numeric, timeZone: 'Nowhere/Void' }),
+    ).toBeNull();
+  });
 });
