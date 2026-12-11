@@ -5,6 +5,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 ## Unreleased
 
 - Drawer: a `responsive` drawer laid out inline at its breakpoint no longer opens as a modal from its toggle, `show()` or `[open]`, and an open drawer that turns inline closes. New `isInline` signal.
+- Popover and tooltip: with `trigger="click focus"`, a second click on the trigger closes the tip even though the trigger still has focus.
 
 ## 6.0.0-alpha.16 - 2026-12-11
 
