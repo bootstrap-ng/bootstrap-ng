@@ -56,6 +56,17 @@ class DynamicHost {
   readonly linkLocked = signal(false);
 }
 
+@Component({
+  imports: [BsTabs, BsTab, BsTabContent, BsTabPane],
+  template: `
+    <nav bsTabs #tabs="bsTabs" id="spaced" aria-label="Settings">
+      <button bsTab="my account">My account</button>
+    </nav>
+    <div [bsTabContent]="tabs"><div bsTabPane="my account">Account pane</div></div>
+  `,
+})
+class SpacedKeyHost {}
+
 describe('BsTabs', () => {
   async function setup() {
     const fixture = TestBed.createComponent(Host);
@@ -255,5 +266,17 @@ describe('BsTabs', () => {
       expect(host.active()).toBe('three');
       expect(link.classList).not.toContain('active');
     });
+  });
+
+  it('builds valid ids for keys with spaces', async () => {
+    const fixture = TestBed.createComponent(SpacedKeyHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const tab = root.querySelector<HTMLElement>('[role="tab"]')!;
+    const pane = root.querySelector<HTMLElement>('[role="tabpanel"]')!;
+    expect(tab.id).toBe('spaced-tab-my%20account');
+    expect(pane.id).toBe('spaced-pane-my%20account');
+    expect(tab.getAttribute('aria-controls')).toBe(pane.id);
+    expect(pane.getAttribute('aria-labelledby')).toBe(tab.id);
   });
 });
