@@ -380,6 +380,115 @@ describe('BsCarousel', () => {
     expect(host.active()).toBe(2);
   });
 
+  describe('loop', () => {
+    async function setupLoop(active: number) {
+      const ctx = await setup((h) => {
+        h.ends.set('loop');
+        h.active.set(active);
+      });
+      const inner = ctx.q('.carousel-inner');
+      inner.style.cssText = 'display: flex; overflow-x: auto; width: 200px';
+      ctx.items().forEach((item) => ((item as HTMLElement).style.cssText = 'flex: 0 0 100%'));
+      return { ...ctx, inner };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('loops backwards onto a copy of the last slide placed before the first', async () => {
+      const { fixture, host, q, inner } = await setupLoop(0);
+      q<HTMLButtonElement>('.prev').click();
+      const clone = inner.firstElementChild as HTMLElement;
+      expect(clone.textContent).toBe('Three');
+      expect(clone.inert).toBe(true);
+      expect(clone.hasAttribute('id')).toBe(false);
+      expect(clone.classList).not.toContain('active');
+      await vi.waitFor(() => expect(host.active()).toBe(2));
+      await fixture.whenStable();
+      expect(inner.querySelectorAll('.carousel-item').length).toBe(3);
+      expect(inner.firstElementChild!.textContent).toBe('One');
+      expect(Math.round(inner.scrollLeft)).toBe(400);
+    });
+
+    it('ignores navigation until the loop has finished', async () => {
+      const { fixture, host, q, inner } = await setupLoop(2);
+      q<HTMLButtonElement>('.next').click();
+      q<HTMLButtonElement>('.next').click();
+      q<HTMLButtonElement>('.prev').click();
+      expect(inner.querySelectorAll('[aria-hidden="true"]').length).toBe(1);
+      await vi.waitFor(() => expect(host.active()).toBe(0));
+      await fixture.whenStable();
+      expect(host.active()).toBe(0);
+    });
+
+    it('wraps without a copy when the user prefers reduced motion or slides fade', async () => {
+      const matchMedia = window.matchMedia.bind(window);
+      const reduce = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation((query) =>
+          query === '(prefers-reduced-motion: reduce)'
+            ? ({ matches: true } as MediaQueryList)
+            : matchMedia(query),
+        );
+      const { fixture, host, root, q, inner } = await setupLoop(2);
+      q<HTMLButtonElement>('.next').click();
+      expect(inner.children.length).toBe(3);
+      await fixture.whenStable();
+      expect(host.active()).toBe(0);
+
+      reduce.mockRestore();
+      root.classList.add('carousel-fade');
+      q<HTMLButtonElement>('.prev').click();
+      expect(inner.children.length).toBe(3);
+      await fixture.whenStable();
+      expect(host.active()).toBe(2);
+    });
+  });
+
+  it('restarts autoplay from the play/pause button', async () => {
+    const { fixture, host, root, q } = await setup();
+    const toggle = q<HTMLButtonElement>('.play');
+    expect(toggle.getAttribute('aria-label')).toBe('Play');
+    toggle.click();
+    await fixture.whenStable();
+    expect(root.classList).toContain('carousel-playing');
+    expect(toggle.getAttribute('aria-label')).toBe('Pause');
+    await vi.waitFor(() => expect(host.active()).toBeGreaterThan(0));
+    toggle.click();
+    await fixture.whenStable();
+  });
+
+  it('pauses autoplay while the page is hidden', async () => {
+    const { fixture, host, root } = await setup((h) => {
+      h.autoplay.set(true);
+      h.interval.set(60_000);
+    });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await fixture.whenStable();
+      expect(root.classList).not.toContain('carousel-playing');
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await fixture.whenStable();
+      expect(root.classList).toContain('carousel-playing');
+      expect(host.active()).toBe(0);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it('does nothing without slides', async () => {
+    const fixture = TestBed.createComponent(DynamicHost);
+    fixture.componentInstance.slides.set([]);
+    await fixture.whenStable();
+    const carousel = fixture.debugElement.children[0].children[0].injector.get(BsCarousel);
+    carousel.next();
+    carousel.prev();
+    carousel.to(3);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.active()).toBe(0);
+  });
+
   describe('scrolling', () => {
     async function setupScroll(init?: (host: ScrollHost) => void) {
       const fixture = TestBed.createComponent(ScrollHost);

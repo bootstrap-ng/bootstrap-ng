@@ -274,6 +274,43 @@ describe('BsIconRegistry', () => {
     expect(fragment.querySelector('a')!.getAttribute('href')).toBe('#&#1114112;');
   });
 
+  it('decodes decimal and hex entities and strips control characters in link schemes', () => {
+    const registry = TestBed.inject(BsIconRegistry);
+    const link = (href: string) =>
+      registry
+        .parse(
+          `<svg xmlns="http://www.w3.org/2000/svg"><a href="${href}"><path d="M0 0"/></a></svg>`,
+        )
+        .querySelector('a')!;
+    const hrefs = [
+      '&amp;#106;avascript:alert(1)',
+      '&amp;#x6A;avascript:alert(1)',
+      '&amp;#X6a;AVASCRIPT:alert(1)',
+      'java\u0085script:alert(1)',
+      ' JavaScript :alert(1)',
+    ];
+    expect(hrefs.filter((href) => link(href).hasAttribute('href'))).toEqual([]);
+    // Entities for code points that don't exist are left as text.
+    expect(link('#&amp;#x110000;').getAttribute('href')).toBe('#&#x110000;');
+    expect(link('https://example.com/a&amp;#59;b').getAttribute('href')).toBe(
+      'https://example.com/a&#59;b',
+    );
+  });
+
+  it('passes inline icons given to the built-in library helpers', () => {
+    const icons = { logo: '<svg/>' };
+    for (const library of [
+      bootstrapIcons,
+      fontAwesomeIcons,
+      materialSymbols,
+      modusIcons,
+      phosphorIcons,
+    ]) {
+      expect(library({ icons }).icons).toBe(icons);
+      expect('icons' in library()).toBe(false);
+    }
+  });
+
   it('fetches each URL once and returns copies', async () => {
     const registry = TestBed.inject(BsIconRegistry);
     const url = svgUrl('<svg xmlns="http://www.w3.org/2000/svg"/>');

@@ -205,3 +205,177 @@ describe('BsDualRange', () => {
     expect(host.price.value).toEqual([25, 80]);
   });
 });
+
+@Component({
+  imports: [BsDualRange],
+  template: `
+    <div
+      bsDualRange
+      aria-label="Range"
+      [dir]="dir()"
+      [min]="min()"
+      [max]="max()"
+      [step]="step()"
+      [disabled]="disabled()"
+      [style.--bs-range-thumb-width]="thumbWidth()"
+      [(value)]="value"></div>
+  `,
+})
+class ValueHost {
+  readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  readonly min = signal(0);
+  readonly max = signal(100);
+  readonly step = signal(1);
+  readonly disabled = signal(false);
+  readonly thumbWidth = signal<string | null>(null);
+  readonly value = signal<BsDualRangeValue>([20, 80]);
+}
+
+describe('BsDualRange track presses', () => {
+  async function setup() {
+    const fixture = TestBed.createComponent(ValueHost);
+    await fixture.whenStable();
+    const wrapper: HTMLElement = fixture.nativeElement.querySelector('div[bsDualRange]');
+    const [start, end] = Array.from(wrapper.querySelectorAll('input'));
+    const host = fixture.componentInstance;
+    /** Presses the track at `ratio` of its width, measured between thumb centers `inset` px in. */
+    const press = (ratio: number, inset = 8, init: PointerEventInit = {}) => {
+      const box = start.getBoundingClientRect();
+      const event = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        clientX: box.left + inset + ratio * (box.width - inset * 2),
+        clientY: box.top + box.height / 2,
+        ...init,
+      });
+      wrapper.dispatchEvent(event);
+      return event;
+    };
+    return { fixture, wrapper, start, end, host, press };
+  }
+
+  it('ignores presses when disabled, with another button, or on a thumb input', async () => {
+    const { fixture, start, host, press } = await setup();
+    host.disabled.set(true);
+    await fixture.whenStable();
+    expect(press(0.1).defaultPrevented).toBe(false);
+    expect(host.value()).toEqual([20, 80]);
+
+    host.disabled.set(false);
+    await fixture.whenStable();
+    expect(press(0.1, 8, { button: 2 }).defaultPrevented).toBe(false);
+    expect(host.value()).toEqual([20, 80]);
+
+    const box = start.getBoundingClientRect();
+    start.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: box.left + 10 }),
+    );
+    await fixture.whenStable();
+    expect(host.value()).toEqual([20, 80]);
+
+    expect(press(0.1).defaultPrevented).toBe(true);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([10, 80]);
+  });
+
+  it('mirrors track presses in right-to-left layouts', async () => {
+    const { fixture, end, host, press } = await setup();
+    host.dir.set('rtl');
+    await fixture.whenStable();
+    // The left edge of an RTL track is its highest value.
+    press(0.1);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([20, 90]);
+    expect(document.activeElement).toBe(end);
+  });
+
+  it('reads the thumb width from --bs-range-thumb-width in px, rem and em', async () => {
+    const { fixture, start, host, press } = await setup();
+    // A 40px thumb puts the thumb centers 20px in from each side. `em` is relative to the
+    // input's own font size, which form controls don't inherit.
+    document.documentElement.style.fontSize = '16px';
+    start.style.fontSize = '16px';
+    const values: Record<string, BsDualRangeValue> = {};
+    for (const width of ['40px', '2.5rem', '2.5em']) {
+      host.value.set([20, 80]);
+      host.thumbWidth.set(width);
+      await fixture.whenStable();
+      press(0.5 - 0.25, 20);
+      await fixture.whenStable();
+      values[width] = host.value();
+    }
+    expect(values).toEqual({ '40px': [25, 80], '2.5rem': [25, 80], '2.5em': [25, 80] });
+    document.documentElement.style.fontSize = '';
+  });
+
+  it('does nothing when the track is narrower than a thumb', async () => {
+    const { fixture, host, press } = await setup();
+    host.thumbWidth.set('5000px');
+    await fixture.whenStable();
+    expect(press(0.1).defaultPrevented).toBe(false);
+    expect(host.value()).toEqual([20, 80]);
+  });
+
+  it('falls back to a step of 1 when step is not positive', async () => {
+    const { fixture, host, press } = await setup();
+    host.step.set(0);
+    await fixture.whenStable();
+    press(0.37);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([37, 80]);
+  });
+
+  it('moves the start thumb when both meet and the press is below them', async () => {
+    const { fixture, start, host, press } = await setup();
+    host.value.set([50, 50]);
+    await fixture.whenStable();
+    press(0.3);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([30, 50]);
+    expect(document.activeElement).toBe(start);
+
+    host.value.set([50, 50]);
+    await fixture.whenStable();
+    press(0.7);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([50, 70]);
+  });
+
+  it('keeps the value when a press lands on a thumb value', async () => {
+    const { fixture, host, press } = await setup();
+    const before = host.value();
+    press(0.2);
+    await fixture.whenStable();
+    expect(host.value()).toBe(before);
+  });
+
+  it('omits aria-valuetext without a formatter and handles an empty span', async () => {
+    const { fixture, wrapper, start, end, host } = await setup();
+    expect(start.hasAttribute('aria-valuetext')).toBe(false);
+    expect(end.hasAttribute('aria-valuetext')).toBe(false);
+
+    host.min.set(50);
+    host.max.set(50);
+    await fixture.whenStable();
+    expect(wrapper.style.getPropertyValue('--bs-range-start')).toBe('0');
+    expect(wrapper.style.getPropertyValue('--bs-range-fill')).toBe('0');
+  });
+});
+
+describe('BsDualRange forms', () => {
+  it('falls back to the full span when the form writes null', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const host = fixture.componentInstance;
+    host.min.set(10);
+    host.minGap.set(0);
+    host.price.setValue(null as unknown as BsDualRangeValue);
+    await fixture.whenStable();
+    const [start, end] = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('input'),
+    );
+    expect(start?.value).toBe('10');
+    expect(end?.value).toBe('100');
+  });
+});

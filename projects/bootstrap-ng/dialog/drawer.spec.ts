@@ -111,6 +111,32 @@ describe('BsDrawer', () => {
     expect(document.documentElement.classList).not.toContain('dialog-open');
   });
 
+  it('closes when a resize turns a responsive drawer inline', async () => {
+    const { fixture, host, drawer } = await setup();
+    host.responsive.set('md');
+    host.open.set(true);
+    await fixture.whenStable();
+    // Still a fixed drawer at this width.
+    window.dispatchEvent(new Event('resize'));
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+
+    // Bootstrap's responsive classes make the drawer static at wider viewports.
+    drawer.style.position = 'static';
+    window.dispatchEvent(new Event('resize'));
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+    await vi.waitFor(() => expect(drawer.open).toBe(false));
+  });
+
+  it('stops listening for resizes when destroyed', async () => {
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const { fixture } = await setup();
+    fixture.destroy();
+    expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
+    removed.mockRestore();
+  });
+
   it('closes from a bsDrawerClose element', async () => {
     const { fixture, host, drawer } = await setup();
     host.open.set(true);

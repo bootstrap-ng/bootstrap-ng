@@ -163,6 +163,84 @@ describe('BsDialog', () => {
     expect(host.dismissed).toBe('backdrop');
   });
 
+  it('closes an inline dialog on Escape unless keyboard is false', async () => {
+    const { fixture, host, dialog } = await setup();
+    host.modal.set(false);
+    host.keyboard.set(false);
+    host.open.set(true);
+    await fixture.whenStable();
+    const escape = () => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      dialog.querySelector('.dialog-body')!.dispatchEvent(event);
+      return event;
+    };
+    expect(escape().defaultPrevented).toBe(true);
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+    // Only modal dialogs bounce.
+    expect(dialog.classList).not.toContain('dialog-static');
+
+    host.keyboard.set(true);
+    await fixture.whenStable();
+    expect(escape().defaultPrevented).toBe(true);
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+    expect(host.dismissed).toBe('escape');
+  });
+
+  it('ignores clicks on an inline dialog and on the backdrop when it is false', async () => {
+    const { fixture, host, dialog } = await setup();
+    host.modal.set(false);
+    host.open.set(true);
+    await fixture.whenStable();
+    dialog.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+
+    host.open.set(false);
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    host.modal.set(true);
+    host.backdrop.set(false);
+    host.open.set(true);
+    await fixture.whenStable();
+    expect(dialog.matches(':modal')).toBe(true);
+    dialog.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+    expect(dialog.classList).not.toContain('dialog-static');
+    expect(host.dismissed).toBeNull();
+  });
+
+  it('removes the inline class when an inline dialog closes on its own', async () => {
+    const { fixture, host, dialog } = await setup();
+    host.modal.set(false);
+    host.open.set(true);
+    await fixture.whenStable();
+    expect(dialog.classList).toContain('dialog-nonmodal');
+    dialog.close();
+    await vi.waitFor(() => expect(host.open()).toBe(false));
+    expect(dialog.classList).not.toContain('dialog-nonmodal');
+    expect(host.hidden).toBe(1);
+  });
+
+  it('opens and closes from its API', async () => {
+    const { fixture, host, dialog } = await setup();
+    const api = fixture.debugElement.children[0].injector.get(BsDialog);
+    api.show();
+    await fixture.whenStable();
+    expect(dialog.open).toBe(true);
+    expect(host.open()).toBe(true);
+    api.show();
+    api.toggle();
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+  });
+
   it('syncs state when the native dialog closes on its own', async () => {
     const { fixture, host, dialog } = await setup();
     host.open.set(true);

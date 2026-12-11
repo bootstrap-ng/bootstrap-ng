@@ -52,6 +52,29 @@ describe('BsCollapse', () => {
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
+  it('opens and closes from its API, emitting only for the state it ends in', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const host = fixture.componentInstance;
+    const content: HTMLElement = fixture.nativeElement.querySelector('.collapse');
+    const collapse = fixture.debugElement.children[2].injector.get(BsCollapse);
+    const hidden = vi.fn();
+    collapse.hidden.subscribe(hidden);
+    content.style.transition = 'opacity 0.1s';
+
+    collapse.show();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+    expect(content.classList).toContain('show');
+    // Closed again before the opening transition ends: no `shown`.
+    collapse.hide();
+    collapse.hide();
+    await fixture.whenStable();
+    expect(host.open()).toBe(false);
+    await vi.waitFor(() => expect(hidden).toHaveBeenCalledTimes(1));
+    expect(host.shown).toBe(0);
+  });
+
   it('follows the bound open state', async () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.open.set(true);

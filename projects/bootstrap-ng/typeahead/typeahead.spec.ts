@@ -109,6 +109,28 @@ class NgModelObjectHost {
   readonly name = fruitName;
 }
 
+@Component({
+  imports: [BsTypeahead],
+  template: `
+    <div style="position: fixed; top: -1000px">
+      <input
+        aria-label="Fruit"
+        [bsTypeahead]="search"
+        [debounce]="0"
+        [minLength]="0"
+        [formatter]="name"
+        [itemTemplate]="item" />
+      <ng-template #item let-fruit let-term="term" let-text="text">
+        <span class="custom" [attr.data-term]="term">{{ text }} ({{ fruit.name.length }})</span>
+      </ng-template>
+    </div>
+  `,
+})
+class TemplateHost {
+  readonly search = searchFruits;
+  readonly name = fruitName;
+}
+
 describe('BsTypeahead', () => {
   let host: Host;
   let input: HTMLInputElement;
@@ -333,6 +355,50 @@ describe('BsTypeahead', () => {
     expect(unsubscribed).toBe(false);
     next?.(['Apple']);
     await vi.waitFor(() => expect(options().map((o) => o.textContent.trim())).toEqual(['Apple']));
+  });
+
+  it('drops answers that arrive after focus has left, and ignores failed searches', async () => {
+    await setup();
+    const answers: ((value: readonly unknown[]) => void)[] = [];
+    host.search.set(
+      (term: string) =>
+        new Promise((resolve, reject) => {
+          if (term === 'bad') {
+            reject(new Error('offline'));
+          } else {
+            answers.push(resolve);
+          }
+        }),
+    );
+    await TestBed.inject(ApplicationRef).whenStable();
+    type('ap');
+    await vi.waitFor(() => expect(answers.length).toBe(1));
+    input.blur();
+    answers[0](['Apple']);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(listbox()).toBeNull();
+
+    input.focus();
+    type('bad');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(listbox()).toBeNull();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('renders suggestions with a custom template, and searches on focus with minLength 0', async () => {
+    const fixture = TestBed.createComponent(TemplateHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+    input.focus();
+    type('');
+    await vi.waitFor(() => expect(options().length).toBe(FRUITS.length));
+    expect(options()[0].querySelector('.custom')!.getAttribute('data-term')).toBe('');
+    type('ch');
+    await vi.waitFor(() => expect(options().length).toBe(1));
+    const custom = options()[0].querySelector('.custom')!;
+    expect(custom.textContent.trim()).toBe('Cherry (6)');
+    expect(custom.getAttribute('data-term')).toBe('ch');
   });
 
   describe('with object values', () => {
