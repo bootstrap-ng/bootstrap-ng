@@ -89,7 +89,9 @@ export abstract class BsDialogBase implements OnDestroy {
     this.element.removeAttribute('open');
     afterRenderEffect(() => {
       const open = this.isOpen();
-      if (open && (!this.element.open || this.hiding)) {
+      if (open && !this.canOpen()) {
+        this.setOpen(false);
+      } else if (open && (!this.element.open || this.hiding)) {
         void this.showElement();
       } else if (!open && this.element.open && !this.hiding) {
         void this.hideElement();
@@ -117,7 +119,15 @@ export abstract class BsDialogBase implements OnDestroy {
     this.unlockScroll();
   }
 
+  /** Whether the element may open now. */
+  protected canOpen(): boolean {
+    return true;
+  }
+
   protected setOpen(open: boolean): void {
+    if (open && !this.canOpen()) {
+      return;
+    }
     if (this.openState() !== open) {
       this.openState.set(open);
       this.openChange.emit(open);

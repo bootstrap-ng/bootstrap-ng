@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   computed,
   DestroyRef,
@@ -7,6 +8,7 @@ import {
   inject,
   input,
   Provider,
+  signal,
 } from '@angular/core';
 import type { BsDialogConfig } from './dialog';
 import { BsDialogBase, BsDialogClose } from './dialog-base';
@@ -77,6 +79,7 @@ export class BsDrawer extends BsDialogBase {
   /**
    * Makes the drawer responsive: it is a drawer below this breakpoint and shows its
    * content inline from this breakpoint up. Uses Bootstrap's `.{breakpoint}:drawer` class.
+   * While inline, it doesn't open.
    */
   readonly responsive = input<BsBreakpoint | null>(null);
   /**
@@ -100,6 +103,9 @@ export class BsDrawer extends BsDialogBase {
     return inject(BS_DRAWER_CONFIG);
   }
 
+  /** Whether a `responsive` drawer is laid out inline at the current viewport width. */
+  readonly isInline = signal(false);
+
   protected readonly classes = computed(() => {
     const breakpoint = this.responsive();
     const base = `${breakpoint ? `${breakpoint}:drawer` : 'drawer'} drawer-${this.placement()}`;
@@ -112,12 +118,35 @@ export class BsDrawer extends BsDialogBase {
     // navbar) should not stay open in the top layer.
     const view = this.document.defaultView;
     const onResize = () => {
+      this.syncInline();
       if (this.element.open && getComputedStyle(this.element).position !== 'fixed') {
         this.hide();
       }
     };
     view?.addEventListener('resize', onResize);
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('resize', onResize));
+    afterRenderEffect(() => {
+      this.classes();
+      this.syncInline();
+    });
+  }
+
+  /** A drawer laid out inline already shows its content, so it does not open. */
+  protected override canOpen(): boolean {
+    return !this.inlineNow();
+  }
+
+  /** Reads Bootstrap's `--bs-drawer-inline`, which is 1 where the layout is inline. */
+  private inlineNow(): boolean {
+    return (
+      !!this.responsive() &&
+      getComputedStyle(this.element).getPropertyValue('--bs-drawer-inline').trim() === '1'
+    );
+  }
+
+  /** Updates `isInline` after a render or a resize. */
+  private syncInline(): void {
+    this.isInline.set(this.inlineNow());
   }
 
   protected isModal(): boolean {

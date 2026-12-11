@@ -129,6 +129,63 @@ describe('BsDrawer', () => {
     await vi.waitFor(() => expect(drawer.open).toBe(false));
   });
 
+  it('stays closed while a responsive drawer is inline', async () => {
+    const { fixture, host, drawer, toggle } = await setup();
+    // Bootstrap sets --bs-drawer-inline to 1 from the drawer's breakpoint up.
+    const style = document.createElement('style');
+    style.textContent = '.md\\:drawer { --bs-drawer-inline: 1; }';
+    document.head.append(style);
+    try {
+      host.responsive.set('md');
+      await fixture.whenStable();
+      expect(
+        fixture.debugElement
+          .query((el) => el.nativeElement === drawer)
+          .injector.get(BsDrawer)
+          .isInline(),
+      ).toBe(true);
+
+      toggle.click();
+      await fixture.whenStable();
+      expect(host.open()).toBe(false);
+      expect(drawer.open).toBe(false);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      host.open.set(true);
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(host.open()).toBe(false));
+      expect(drawer.open).toBe(false);
+    } finally {
+      style.remove();
+    }
+
+    // Narrower again: a drawer that opens as a modal.
+    window.dispatchEvent(new Event('resize'));
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+    await vi.waitFor(() => expect(drawer.matches(':modal')).toBe(true));
+  });
+
+  it('closes an open drawer that turns inline when responsive changes', async () => {
+    const { fixture, host, drawer } = await setup();
+    host.open.set(true);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(drawer.matches(':modal')).toBe(true));
+    const style = document.createElement('style');
+    style.textContent = '.md\\:drawer { --bs-drawer-inline: 1; }';
+    document.head.append(style);
+    try {
+      host.responsive.set('md');
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(host.open()).toBe(false));
+      await vi.waitFor(() => expect(drawer.open).toBe(false));
+    } finally {
+      style.remove();
+    }
+  });
+
   it('stops listening for resizes when destroyed', async () => {
     const removed = vi.spyOn(window, 'removeEventListener');
     const { fixture } = await setup();

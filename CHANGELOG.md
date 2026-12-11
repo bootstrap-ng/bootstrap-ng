@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Drawer: a `responsive` drawer laid out inline at its breakpoint no longer opens as a modal from its toggle, `show()` or `[open]`, and an open drawer that turns inline closes. New `isInline` signal.
+
 ## 6.0.0-alpha.16 - 2026-12-11
 
 - Accordion: panels animate open and shut in browsers without `interpolate-size`, such as Safari and Firefox.
