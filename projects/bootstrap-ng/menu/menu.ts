@@ -48,6 +48,11 @@ function parseOffset(value: BsMenuOffset | string): BsMenuOffset {
   return second === undefined ? first : [first, second];
 }
 
+/** Keys other than Escape with Alt, Ctrl or Cmd, such as Alt+Left (Back), left to the browser. */
+function isShortcut(event: KeyboardEvent): boolean {
+  return (event.altKey || event.ctrlKey || event.metaKey) && event.key !== 'Escape';
+}
+
 /** Visible, enabled items of `menu`, leaving out the items of its submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
   return Array.from(menu.querySelectorAll<HTMLElement>(ITEM_SELECTOR)).filter(
@@ -731,7 +736,7 @@ export class BsSubmenu implements OnDestroy {
     const back = rtl ? 'ArrowRight' : 'ArrowLeft';
     const trigger = this.trigger();
     const menu = this.menu();
-    if (!trigger || !menu) {
+    if (!trigger || !menu || isShortcut(event)) {
       return;
     }
     if (event.target === trigger) {

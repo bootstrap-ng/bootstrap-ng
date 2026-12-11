@@ -531,6 +531,38 @@ describe('BsSubmenu', () => {
     expect(q('[bsMenu]').classList).toContain('show');
   });
 
+  it('leaves arrow keys with Alt, Ctrl or Cmd to the browser', async () => {
+    const { fixture, q } = await setup();
+    const trigger = q('.share-trigger');
+    const press = (target: HTMLElement, name: string, modifier: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true,
+        [modifier]: true,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+    trigger.focus();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect(press(trigger, 'ArrowRight', modifier).defaultPrevented).toBe(false);
+    }
+    await fixture.whenStable();
+    expect(q('.share-menu').classList).not.toContain('show');
+
+    key(trigger, 'ArrowRight');
+    await fixture.whenStable();
+    const item = document.activeElement as HTMLElement;
+    expect(item.textContent).toBe('Email');
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect(press(item, 'ArrowLeft', modifier).defaultPrevented).toBe(false);
+    }
+    await fixture.whenStable();
+    expect(q('.share-menu').classList).toContain('show');
+    expect(document.activeElement).toBe(item);
+  });
+
   it('skips submenu items when moving through the menu', async () => {
     const { q } = await setup();
     const first = q('.first');

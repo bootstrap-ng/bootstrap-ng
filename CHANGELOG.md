@@ -9,6 +9,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Alert: `icon` shows a `bs-icon` before the message, centered on its first line, with `iconLibrary` and an optional `iconLabel` for screen readers.
 - Dual range: decimal steps such as 0.1 give clean values like 0.3 instead of 0.30000000000000004 on track presses and at `minGap`.
 - Rating: arrow keys, Home, End and Delete with Alt, Ctrl or Cmd are left to the browser, so Alt+Left goes back instead of changing the rating.
+- Menu: arrow keys with Alt, Ctrl or Cmd in submenus are left to the browser, so Alt+Left goes back instead of closing the submenu.
 
 ## 6.0.0-alpha.15 - 2026-12-09
 
