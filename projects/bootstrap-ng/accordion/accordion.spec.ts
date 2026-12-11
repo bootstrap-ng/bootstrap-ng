@@ -117,4 +117,98 @@ describe('BsAccordion', () => {
     expect(item.isOpen()).toBe(false);
     expect(fixture.componentInstance.changes).toEqual([true, false]);
   });
+
+  describe('without interpolate-size', () => {
+    // Bootstrap's panel transition, with sizes that cannot interpolate to `auto`, as in Safari.
+    const css = `
+      .accordion-item { interpolate-size: numeric-only; }
+      .accordion-item::details-content {
+        block-size: 0;
+        overflow-y: clip;
+        transition: content-visibility 0.2s ease allow-discrete, block-size 0.2s ease allow-discrete;
+      }
+      .accordion-item[open]::details-content { block-size: auto; }
+      .accordion-header { display: block; block-size: 30px; }
+      .accordion-body { block-size: 50px; }
+    `;
+    let style: HTMLStyleElement;
+
+    beforeEach(() => {
+      style = document.createElement('style');
+      style.textContent = css;
+      document.head.append(style);
+      const supports = CSS.supports.bind(CSS);
+      vi.spyOn(CSS, 'supports').mockImplementation((property: string, value?: string) =>
+        property === 'interpolate-size'
+          ? false
+          : value === undefined
+            ? supports(property)
+            : supports(property, value),
+      );
+    });
+
+    afterEach(() => {
+      style.remove();
+      vi.restoreAllMocks();
+    });
+
+    const animateSpy = () => vi.spyOn(Element.prototype, 'animate');
+    const calls = (spy: ReturnType<typeof animateSpy>, details: HTMLDetailsElement) =>
+      spy.mock.contexts
+        .map((context, i) => [context, spy.mock.calls[i]] as const)
+        .filter(([context]) => context === details)
+        .map(([, [keyframes, options]]) => ({
+          blockSize: (keyframes as PropertyIndexedKeyframes)['blockSize'],
+          options,
+        }));
+
+    it('animates the panel open and shut', async () => {
+      const fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const items: NodeListOf<HTMLDetailsElement> =
+        fixture.nativeElement.querySelectorAll('details');
+      const animate = animateSpy();
+
+      items[1].querySelector('summary')!.click();
+      await vi.waitFor(() => expect(calls(animate, items[0]).length).toBe(1));
+      await vi.waitFor(() => expect(calls(animate, items[1]).length).toBe(1));
+      const options = { duration: 200, easing: 'ease', delay: 0 };
+      expect(calls(animate, items[1])).toEqual([{ blockSize: ['30px', '80px'], options }]);
+      expect(calls(animate, items[0])).toEqual([{ blockSize: ['80px', '30px'], options }]);
+      expect(items[0].style.overflow).toBe('clip');
+      expect(items[0].classList).toContain('bs-accordion-shown');
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      for (const item of items) {
+        expect(item.style.overflow).toBe('');
+        expect(item.classList).not.toContain('bs-accordion-shown');
+        expect(item.classList).not.toContain('bs-accordion-frozen');
+      }
+      expect(items[0].getBoundingClientRect().height).toBe(30);
+      expect(items[1].getBoundingClientRect().height).toBe(80);
+    });
+
+    it('stays still on first render', async () => {
+      const animate = animateSpy();
+      const fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fixture.nativeElement.querySelector('details').open).toBe(true);
+      expect(animate).not.toHaveBeenCalled();
+    });
+
+    it('stays still without a transition', async () => {
+      style.textContent = css.replaceAll(/transition: [^;]+;/g, '');
+      const fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const animate = animateSpy();
+
+      fixture.nativeElement.querySelectorAll('summary')[1].click();
+      await vi.waitFor(() => expect(fixture.componentInstance.first()).toBe(false));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(animate).not.toHaveBeenCalled();
+    });
+  });
 });
