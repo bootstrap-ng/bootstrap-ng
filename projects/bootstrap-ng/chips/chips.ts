@@ -23,6 +23,11 @@ import {
 } from 'bootstrap-ng/util';
 import { BS_CONTROL_HOST, BsControl, BsValueControl } from 'bootstrap-ng/forms';
 
+/** Whether a key has Alt, Ctrl or Cmd, such as Alt+Left (Back), and is left to the browser. */
+function isShortcut(event: KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey;
+}
+
 /**
  * A standalone chip: a small interactive element for a person, place, tag or value.
  * Put a `bsChipDismiss` button inside to make it removable.
@@ -340,7 +345,7 @@ export class BsChipInput extends BsValueControl<string[]> {
         }
         break;
       case back:
-        if (atStart && last >= 0) {
+        if (atStart && last >= 0 && !isShortcut(event)) {
           event.preventDefault();
           this.select(last, event.shiftKey);
           this.focusChip(last);
@@ -357,6 +362,9 @@ export class BsChipInput extends BsValueControl<string[]> {
     const last = this.value().length - 1;
     const rtl = this.isRtl();
     const move = (to: number) => {
+      if (isShortcut(event)) {
+        return;
+      }
       event.preventDefault();
       if (to > last) {
         this.clearSelection();

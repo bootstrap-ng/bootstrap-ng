@@ -264,6 +264,32 @@ describe('BsChipInput', () => {
     expect(active()).toEqual([false, false, false]);
   });
 
+  it('leaves arrow keys with Alt, Ctrl or Cmd to the browser', async () => {
+    const { fixture, input, chips } = await setup();
+    const press = (target: HTMLElement, key: string, modifier: string) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, [modifier]: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+    input.focus();
+    input.setSelectionRange(0, 0);
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect(press(input, 'ArrowLeft', modifier).defaultPrevented).toBe(false);
+    }
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(input);
+
+    chips()[1].focus();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+        expect(press(chips()[1], key, modifier).defaultPrevented).toBe(false);
+      }
+    }
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(chips()[1]);
+    expect(chips().some((chip) => chip.classList.contains('active'))).toBe(false);
+  });
+
   it('leaves ArrowLeft to the text when the caret is not at the start', async () => {
     const { fixture, input, chips } = await setup();
     input.focus();

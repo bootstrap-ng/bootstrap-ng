@@ -28,6 +28,11 @@ import { BsLiveAnnouncer, uniqueId } from 'bootstrap-ng/util';
 import { BS_COMBOBOX_CONFIG, BsComboboxMenu, BsComboboxOption } from './combobox';
 import { BsComboboxHost, normalize } from './shared';
 
+/** Whether a key has Alt, Ctrl or Cmd, such as Alt+Left (Back), and is left to the browser. */
+function isShortcut(event: KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey;
+}
+
 /** A selected value shown as a chip. */
 interface Chip {
   value: unknown;
@@ -479,7 +484,7 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
     if (
       ((event.key === 'Backspace' || event.key === 'Delete') && !input.value) ||
-      (event.key === back && atStart)
+      (event.key === back && atStart && !isShortcut(event))
     ) {
       event.preventDefault();
       this.selectChip(last, event.shiftKey);
@@ -495,6 +500,9 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     const last = this.chips().length - 1;
     const rtl = this.isRtl();
     const move = (to: number) => {
+      if (isShortcut(event)) {
+        return;
+      }
       event.preventDefault();
       if (to > last) {
         this.clearChipSelection();
