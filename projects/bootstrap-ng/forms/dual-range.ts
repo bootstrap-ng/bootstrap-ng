@@ -14,6 +14,19 @@ import { BsTheme, themeClass } from 'bootstrap-ng/util';
 import { BS_RANGE_CONFIG } from './range';
 import { BsValueControl } from './value-control';
 
+/** Number of decimal places of a number, such as 2 for 0.25 and 3 for 1e-3. */
+function decimalPlaces(value: number): number {
+  const [digits = '', exponent = '0'] = String(value).split('e');
+  const fraction = digits.split('.')[1]?.length ?? 0;
+  return Math.max(fraction - Number(exponent), 0);
+}
+
+/** `a + b`, rounded to the decimals of its operands, so 0.8 − 0.1 gives 0.7. */
+function add(a: number, b: number): number {
+  const places = Math.max(decimalPlaces(a), decimalPlaces(b));
+  return Number((a + b).toFixed(Math.min(places, 100)));
+}
+
 /** The value of a dual range: the start and end of the selected range. */
 export type BsDualRangeValue = [start: number, end: number];
 
@@ -198,6 +211,11 @@ export class BsDualRange extends BsValueControl<BsDualRangeValue> {
     Math.min(Math.max(this.minGap(), 0), Math.max(this.max() - this.min(), 0)),
   );
 
+  /** Decimal places of `min`, `step` and `minGap`, to round away floating-point noise. */
+  private readonly decimals = computed(() =>
+    Math.max(...[this.min(), this.step(), this.gap()].map(decimalPlaces)),
+  );
+
   /** The value, kept within `min` and `max` and at least `minGap` apart. */
   readonly range = computed<BsDualRangeValue>(() => {
     const [min, max] = [this.min(), this.max()];
@@ -205,8 +223,8 @@ export class BsDualRange extends BsValueControl<BsDualRangeValue> {
     const [rawStart, rawEnd] = this.value();
     const clamp = (value: number) => Math.min(Math.max(value, min), max);
     const end = clamp(Math.max(rawStart, rawEnd));
-    const start = Math.min(clamp(Math.min(rawStart, rawEnd)), end - gap);
-    return start < min ? [min, min + gap] : [start, end];
+    const start = Math.min(clamp(Math.min(rawStart, rawEnd)), add(end, -gap));
+    return start < min ? [min, add(min, gap)] : [start, end];
   });
 
   protected readonly ratios = computed(() => {
@@ -254,7 +272,9 @@ export class BsDualRange extends BsValueControl<BsDualRangeValue> {
     let ratio = (event.clientX - box.left - inset) / width;
     ratio = Math.min(Math.max(rtl ? 1 - ratio : ratio, 0), 1);
     const step = this.step() > 0 ? this.step() : 1;
-    const raw = this.min() + Math.round((ratio * (this.max() - this.min())) / step) * step;
+    const raw = this.round(
+      this.min() + Math.round((ratio * (this.max() - this.min())) / step) * step,
+    );
     const [start, end] = this.range();
     const thumb: 0 | 1 =
       Math.abs(raw - start) < Math.abs(raw - end) || (raw < start && start === end) ? 0 : 1;
@@ -287,8 +307,13 @@ export class BsDualRange extends BsValueControl<BsDualRangeValue> {
     const [start, end] = this.range();
     const gap = this.gap();
     return thumb === 0
-      ? Math.max(this.min(), Math.min(value, end - gap))
-      : Math.min(this.max(), Math.max(value, start + gap));
+      ? Math.max(this.min(), Math.min(value, add(end, -gap)))
+      : Math.min(this.max(), Math.max(value, add(start, gap)));
+  }
+
+  /** Rounds sums such as 3 × 0.1 (0.30000000000000004) to the decimals of the inputs. */
+  private round(value: number): number {
+    return Number(value.toFixed(Math.min(this.decimals(), 100)));
   }
 
   private set(thumb: 0 | 1, value: number): void {

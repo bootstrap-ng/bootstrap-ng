@@ -7,6 +7,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Accordion: panels animate open and shut in browsers without `interpolate-size`, such as Safari and Firefox.
 - Alert: new `role` input (and config default) sets `'alert'`, `'status'`, `'note'` or `null` for no role, so alerts on the page when it loads don't interrupt screen reader users.
 - Alert: `icon` shows a `bs-icon` before the message, centered on its first line, with `iconLibrary` and an optional `iconLabel` for screen readers.
+- Dual range: decimal steps such as 0.1 give clean values like 0.3 instead of 0.30000000000000004 on track presses and at `minGap`.
 
 ## 6.0.0-alpha.15 - 2026-12-09
 
