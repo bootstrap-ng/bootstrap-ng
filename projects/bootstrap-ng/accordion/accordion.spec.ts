@@ -189,6 +189,31 @@ describe('BsAccordion', () => {
       expect(items[1].getBoundingClientRect().height).toBe(80);
     });
 
+    it('reverses an animation that is still running', async () => {
+      const fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const second: HTMLDetailsElement = fixture.nativeElement.querySelectorAll('details')[1];
+      const animate = animateSpy();
+
+      second.querySelector('summary')!.click();
+      await vi.waitFor(() => expect(calls(animate, second).length).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      second.querySelector('summary')!.click();
+      await vi.waitFor(() => expect(calls(animate, second).length).toBe(2));
+
+      const [from, to] = calls(animate, second)[1]?.blockSize as string[];
+      expect(Number.parseFloat(from ?? '')).toBeGreaterThan(30);
+      expect(Number.parseFloat(from ?? '')).toBeLessThan(80);
+      expect(to).toBe('30px');
+      expect(calls(animate, second)[1]?.options).toMatchObject({ duration: 200, easing: 'ease' });
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(second.open).toBe(false);
+      expect(second.getBoundingClientRect().height).toBe(30);
+      expect(second.classList).not.toContain('bs-accordion-frozen');
+    });
+
     it('stays still on first render', async () => {
       const animate = animateSpy();
       const fixture = TestBed.createComponent(Host);

@@ -161,7 +161,10 @@ export class BsAccordionItem {
     }
     const element = this.element;
     const panel = () => getComputedStyle(element, '::details-content');
-    const timing = transitionTiming(panel(), 'block-size');
+    // While an animation runs, the frozen class hides Bootstrap's transition, so reuse its timing.
+    const timing = this.animation
+      ? (this.animation.effect?.getTiming() as KeyframeAnimationOptions)
+      : transitionTiming(panel(), 'block-size');
     if (!timing || !this.painted) {
       return;
     }
