@@ -1,4 +1,5 @@
 import {
+  afterEveryRender,
   afterNextRender,
   computed,
   DestroyRef,
@@ -195,13 +196,16 @@ export class BsControl {
       }
       const ngControl =
         this.injector.get(NgControl, null, options) ?? this.controlHost?.hostNgControl();
-      const control = ngControl?.control;
+      let control = ngControl?.control;
       if (!ngControl || !control) {
         this.binding.set({ kind: 'native' });
         return;
       }
       this.binding.set({ kind: 'reactive', control: ngControl });
       const sync = () => {
+        if (!control) {
+          return;
+        }
         this.formStatus.set({
           valid: control.valid,
           invalid: control.invalid,
@@ -210,8 +214,28 @@ export class BsControl {
         this.formSubmitted.set(!!this.ngForm?.submitted);
       };
       sync();
-      const subscription = control.events.subscribe(sync);
+      let subscription = control.events.subscribe(sync);
       destroyRef.onDestroy(() => subscription.unsubscribe());
+      // `[formControl]` and `[formGroup]` can be bound to another control later.
+      afterEveryRender(
+        {
+          read: () => {
+            const next = ngControl.control ?? undefined;
+            if (next === control) {
+              return;
+            }
+            subscription.unsubscribe();
+            control = next;
+            if (control) {
+              sync();
+              subscription = control.events.subscribe(sync);
+            } else {
+              this.formStatus.set(null);
+            }
+          },
+        },
+        { injector: this.injector },
+      );
     });
   }
 
