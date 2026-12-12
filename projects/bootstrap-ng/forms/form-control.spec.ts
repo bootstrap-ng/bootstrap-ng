@@ -1,9 +1,12 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   FormControl,
   FormGroup,
+  FormGroupDirective,
   FormsModule,
+  NgForm,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
@@ -138,6 +141,46 @@ describe('BsFormControl', () => {
       expect(input.classList).toContain('is-invalid');
     });
 
+    it('hides errors again after resetForm()', async () => {
+      const { fixture, input } = await setup();
+      fixture.nativeElement.querySelector('button').click();
+      await fixture.whenStable();
+      expect(input.classList).toContain('is-invalid');
+
+      fixture.debugElement
+        .query(By.directive(FormGroupDirective))
+        .injector.get(FormGroupDirective)
+        .resetForm();
+      await fixture.whenStable();
+      expect(input.classList).not.toContain('is-invalid');
+    });
+
+    it('hides errors again after resetForm() with ngModel', async () => {
+      @Component({
+        imports: [FormsModule, BsFormControl],
+        template: `
+          <form #f="ngForm">
+            <input bsFormControl required name="name" [(ngModel)]="name" aria-label="Name" />
+            <button type="submit">Submit</button>
+          </form>
+        `,
+      })
+      class NgModelHost {
+        name = '';
+        readonly f = viewChild.required(NgForm);
+      }
+      const fixture = TestBed.createComponent(NgModelHost);
+      await fixture.whenStable();
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+      fixture.nativeElement.querySelector('button').click();
+      await fixture.whenStable();
+      expect(input.classList).toContain('is-invalid');
+
+      fixture.componentInstance.f().resetForm();
+      await fixture.whenStable();
+      expect(input.classList).not.toContain('is-invalid');
+    });
+
     it('shows success styles in a bsValidate="valid" form', async () => {
       const { fixture, input, host } = await setup();
       host.mode.set('valid');
@@ -197,6 +240,56 @@ describe('BsFormControl', () => {
     next.controls.name.setValue('Jacob');
     await fixture.whenStable();
     expect(input.classList).not.toContain('is-invalid');
+  });
+
+  it('shows native errors in a bsValidate form with FormsModule imported until it is reset', async () => {
+    @Component({
+      imports: [FormsModule, BsFormControl, BsValidate],
+      template: `
+        <form bsValidate>
+          <input bsFormControl required minlength="3" aria-label="Name" />
+          <button type="submit">Submit</button>
+          <button type="reset">Reset</button>
+        </form>
+      `,
+    })
+    class NativeHost {}
+    const fixture = TestBed.createComponent(NativeHost);
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    const [submit, reset] = fixture.nativeElement.querySelectorAll('button');
+    submit.click();
+    await fixture.whenStable();
+    expect(input.classList).toContain('is-invalid');
+
+    // After a reset, typing doesn't show errors until the control is left or submitted.
+    reset.click();
+    await fixture.whenStable();
+    input.value = 'a';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(input.classList).not.toContain('is-invalid');
+  });
+
+  it('shows errors of a standalone [formControl] after submitting its bsValidate form', async () => {
+    @Component({
+      imports: [ReactiveFormsModule, BsFormControl, BsValidate],
+      template: `
+        <form bsValidate (submit)="$event.preventDefault()">
+          <input bsFormControl [formControl]="name" aria-label="Name" />
+          <button type="submit">Submit</button>
+        </form>
+      `,
+    })
+    class StandaloneHost {
+      name = new FormControl('', Validators.required);
+    }
+    const fixture = TestBed.createComponent(StandaloneHost);
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    fixture.nativeElement.querySelector('button').click();
+    await fixture.whenStable();
+    expect(input.classList).toContain('is-invalid');
   });
 
   it('follows ngModel', async () => {
