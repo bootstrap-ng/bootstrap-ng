@@ -10,6 +10,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Avatar: with server-side rendering, an image that fails to load before the page hydrates now falls back to the initials.
 - File dropzone: sizes that round up to 1,000 of a unit show in the next unit, such as “1 MB” instead of “1,000 kB”.
 - Tabs: tab keys with spaces, such as `bsTab="my account"`, give valid tab and pane ids, so `aria-controls` and `aria-labelledby` point at one element.
+- Combobox: `removeValue()` returns `false` when the value's chip is disabled or the combobox is disabled, as it removes nothing.
 
 ## 6.0.0-alpha.16 - 2026-12-11
 
