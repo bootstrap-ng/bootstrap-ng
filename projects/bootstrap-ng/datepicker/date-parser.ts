@@ -13,6 +13,7 @@ interface DatePattern {
   eras: Map<string, number>;
   /** The locale's own digits, such as Arabic-Indic, mapped to ASCII digits. */
   digits: Map<string, string>;
+  /** Whether the format shows only the last two digits of years with more. */
   twoDigitYear: boolean;
   locale: string;
 }
@@ -65,12 +66,14 @@ function readDate(pattern: DatePattern, text: string): string | null {
     } else {
       // 元年 is the first year of a Japanese era.
       year = value === '元' ? 1 : Number(value);
-      if (pattern.twoDigitYear && value.length <= 2) {
-        year = expandTwoDigitYear(year);
-      }
     }
   });
-  year += pattern.eras.get(era) ?? NaN;
+  const offset = pattern.eras.get(era) ?? NaN;
+  const yearText = match[pattern.fields.indexOf('year') + 1] ?? '';
+  if (pattern.twoDigitYear && yearText.length <= 2) {
+    year = expandTwoDigitYear(year, offset);
+  }
+  year += offset;
   if (!(year >= 1 && year <= 9999)) {
     return null;
   }
@@ -101,8 +104,15 @@ function buildPattern(
   }
   const digits = localDigits(resolved);
   const months = monthNames(formatter, digits);
-  const eras = eraOffsets(formatter, digits, types.has('era'));
+  // Short formats can show two-digit years, such as `69` for the Buddhist year 2569.
+  const fullYear = new Intl.DateTimeFormat(resolved.locale, {
+    calendar: resolved.calendar,
+    numberingSystem: resolved.numberingSystem,
+    year: 'numeric',
+  });
+  const eras = eraOffsets(formatter, fullYear, digits);
   const year = toAscii(sample.find((part) => part.type === 'year')?.value ?? '', digits);
+  const fullSampleYear = yearOf(fullYear, new Date(2026, 10, 27), digits);
   const { source, fields } = patternSource(sample, {
     weekdays: weekdayNames(formatter),
     eras: new Set(eras.keys()),
@@ -114,7 +124,7 @@ function buildPattern(
     months,
     eras,
     digits,
-    twoDigitYear: resolved.calendar === 'gregory' && year === '26',
+    twoDigitYear: year.length === 2 && fullSampleYear.length > 2 && fullSampleYear.endsWith(year),
     locale: resolved.locale,
   };
 }
@@ -206,22 +216,31 @@ function weekdayNames(formatter: Intl.DateTimeFormat): Set<string> {
  */
 function eraOffsets(
   formatter: Intl.DateTimeFormat,
+  fullYear: Intl.DateTimeFormat,
   digits: Map<string, string>,
-  hasEra: boolean,
 ): Map<string, number> {
   const { locale, calendar } = formatter.resolvedOptions();
   const eras = new Map<string, number>();
+  const hasEra = formatter
+    .formatToParts(new Date(2026, 10, 27))
+    .some((part) => part.type === 'era');
   if (!hasEra && (calendar === 'gregory' || calendar === 'iso8601')) {
     eras.set('', 0);
     return eras;
   }
   for (let year = 1868; year <= 2200; year++) {
-    const parts = formatter.formatToParts(new Date(year, 6, 1));
+    const date = new Date(year, 6, 1);
+    const parts = formatter.formatToParts(date);
     const era = normalize(parts.find((part) => part.type === 'era')?.value ?? '');
-    const calendarYear = toAscii(parts.find((part) => part.type === 'year')?.value ?? '', digits);
-    eras.set(era.toLocaleLowerCase(locale), year - Number(calendarYear));
+    eras.set(era.toLocaleLowerCase(locale), year - Number(yearOf(fullYear, date, digits)));
   }
   return eras;
+}
+
+/** The year of `date` as `formatter` shows it, in ASCII digits. */
+function yearOf(formatter: Intl.DateTimeFormat, date: Date, digits: Map<string, string>): string {
+  const parts = formatter.formatToParts(date);
+  return toAscii(parts.find((part) => part.type === 'year')?.value ?? '', digits);
 }
 
 /** Normalizes the text and replaces the locale's own digits with ASCII ones. */
@@ -250,9 +269,12 @@ function alternatives(values: Set<string>): string {
     .join('|');
 }
 
-/** Reads a two-digit year as the year ending in those digits within 80 years before or 20 after today. */
-function expandTwoDigitYear(year: number): number {
-  const now = new Date().getFullYear();
+/**
+ * Reads a two-digit year as the calendar year ending in those digits within 80 years before
+ * or 20 after today. `offset` is the Gregorian year minus the calendar's year.
+ */
+function expandTwoDigitYear(year: number, offset: number): number {
+  const now = new Date().getFullYear() - offset;
   const expanded = now - (now % 100) + year;
   return expanded > now + 20 ? expanded - 100 : expanded;
 }
