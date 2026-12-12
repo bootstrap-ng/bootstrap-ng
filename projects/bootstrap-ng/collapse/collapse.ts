@@ -132,7 +132,10 @@ export class BsCollapseToggle {
   protected onSpace(event: Event): void {
     if (!this.isButton) {
       event.preventDefault();
-      this.target().toggle();
+      // Holding Space repeats keydown, but a button activates only once.
+      if (!(event instanceof KeyboardEvent && event.repeat)) {
+        this.target().toggle();
+      }
     }
   }
 }

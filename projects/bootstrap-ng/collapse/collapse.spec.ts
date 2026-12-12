@@ -50,6 +50,18 @@ describe('BsCollapse', () => {
     await fixture.whenStable();
     expect(space.defaultPrevented).toBe(true);
     expect(fixture.componentInstance.open()).toBe(true);
+
+    // Holding Space repeats keydown, which doesn't toggle again.
+    const repeat = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(repeat);
+    await fixture.whenStable();
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(fixture.componentInstance.open()).toBe(true);
   });
 
   it('opens and closes from its API, emitting only for the state it ends in', async () => {

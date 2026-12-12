@@ -75,7 +75,10 @@ export class BsToggler {
   protected onKey(event: Event): void {
     if (!this.isNative) {
       event.preventDefault();
-      this.toggle();
+      // Holding Space repeats keydown, but a button activates only once.
+      if (!(event instanceof KeyboardEvent && event.key === ' ' && event.repeat)) {
+        this.toggle();
+      }
     }
   }
 
