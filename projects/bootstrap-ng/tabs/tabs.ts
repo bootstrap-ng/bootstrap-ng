@@ -67,12 +67,12 @@ export class BsTabs {
 
   /** Id of the tab element for a key. */
   tabId(key: string): string {
-    return `${this.id()}-tab-${key}`;
+    return `${this.id()}-tab-${idPart(key)}`;
   }
 
   /** Id of the pane element for a key. */
   paneId(key: string): string {
-    return `${this.id()}-pane-${key}`;
+    return `${this.id()}-pane-${idPart(key)}`;
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -110,6 +110,14 @@ export class BsTabs {
     target.element.focus();
     this.select(target.key());
   }
+}
+
+/**
+ * A key as part of an id. Ids can't hold whitespace, and `aria-controls` and
+ * `aria-labelledby` would read a key with spaces as several ids.
+ */
+function idPart(key: string): string {
+  return key.replace(/\s/g, (space) => encodeURIComponent(space));
 }
 
 /** One tab of a `bsTabs` list. Its value is the key that matches a `bsTabPane`. */
