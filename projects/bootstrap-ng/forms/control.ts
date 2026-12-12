@@ -153,6 +153,23 @@ export class BsControl {
       }
     });
 
+    // Picking a radio changes the validity of the other radios in its group, which get
+    // no event of their own.
+    effect(() => {
+      const target = this.validate?.changes()?.target;
+      const element = this.element;
+      if (
+        target instanceof HTMLInputElement &&
+        target !== element &&
+        target.type === 'radio' &&
+        element.type === 'radio' &&
+        target.name !== '' &&
+        target.name === element.name &&
+        target.form === element.form
+      ) {
+        untracked(() => this.syncNative());
+      }
+    });
     // A native reset fires no `input` event, so forget the state the user left, as
     // Angular's forms and `:user-invalid` do.
     let resets = this.validate?.resets() ?? 0;
