@@ -10,6 +10,7 @@ import {
 import { form, FormField, required } from '@angular/forms/signals';
 import { BsValidation } from './control';
 import { BsFormControl, BsFormControlSize, BsFormControlVariant } from './form-control';
+import { BsRadio } from './check';
 import { BsValidate } from './validate';
 
 describe('BsFormControl', () => {
@@ -422,6 +423,36 @@ describe('BsValidate', () => {
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(input.classList).not.toContain('is-invalid');
+  });
+
+  it('updates every radio of a group when one is picked', async () => {
+    @Component({
+      imports: [BsValidate, BsRadio],
+      template: `
+        <form bsValidate>
+          <input type="radio" bsRadio name="size" value="s" required aria-label="Small" />
+          <input type="radio" bsRadio name="size" value="m" required aria-label="Medium" />
+          <input type="radio" bsRadio name="other" value="x" required aria-label="Other" />
+        </form>
+      `,
+    })
+    class RadioHost {}
+    const fixture = TestBed.createComponent(RadioHost);
+    await fixture.whenStable();
+    const form: HTMLFormElement = fixture.nativeElement.querySelector('form');
+    const [small, medium, other] = Array.from(form.querySelectorAll('input'));
+    form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
+    await fixture.whenStable();
+    expect(small.classList).toContain('is-invalid');
+    expect(medium.classList).toContain('is-invalid');
+
+    medium.click();
+    await fixture.whenStable();
+    expect(medium.classList).not.toContain('is-invalid');
+    expect(small.classList).not.toContain('is-invalid');
+    expect(small.hasAttribute('aria-invalid')).toBe(false);
+    // Radios of other groups keep their state.
+    expect(other.classList).toContain('is-invalid');
   });
 
   it('forgets that a control was touched when the form is reset', async () => {

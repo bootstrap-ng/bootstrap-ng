@@ -25,6 +25,7 @@ import { Directive, ElementRef, inject, input, signal } from '@angular/core';
     '[attr.data-bs-validate]': "showValid() ? 'valid' : ''",
     '(submit)': 'onSubmit($event)',
     '(reset)': 'onReset()',
+    '(change)': 'onChange($event)',
   },
 })
 export class BsValidate {
@@ -41,12 +42,23 @@ export class BsValidate {
   /** @internal Changes every time the form is reset, so controls forget they were touched. */
   readonly resets = this.resetCount.asReadonly();
 
+  private readonly lastChange = signal<{ target: EventTarget | null } | null>(null);
+  /**
+   * @internal The latest `change` event's target, in a new object each time. Picking a
+   * radio fires `change` on that radio only, though the validity of its whole group changes.
+   */
+  readonly changes = this.lastChange.asReadonly();
+
   /** Whether controls show success styles. */
   readonly showValid = () => this.mode() === 'valid';
 
   protected onReset(): void {
     this.submittedState.set(false);
     this.resetCount.update((count) => count + 1);
+  }
+
+  protected onChange(event: Event): void {
+    this.lastChange.set({ target: event.target });
   }
 
   protected onSubmit(event: Event): void {
