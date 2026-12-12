@@ -279,6 +279,10 @@ export interface BsComboboxConfig {
   removeLabel: string;
   /** Accessible description of chips selected for removal in a `bsComboboxInput`. */
   selectedChipText: string;
+  /** Text announced when values are added in a multiple `bsComboboxInput`. Return `''` to stay silent. */
+  addedText: (labels: string[]) => string;
+  /** Text announced when values are removed in a multiple `bsComboboxInput`. Return `''` to stay silent. */
+  removedText: (labels: string[]) => string;
 }
 
 /** The defaults set with `provideBsComboboxConfig()`. */

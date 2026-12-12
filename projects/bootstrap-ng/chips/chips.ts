@@ -99,6 +99,10 @@ export interface BsChipInputConfig {
   dismissible: boolean;
   /** Start of the remove buttons’ accessible names, followed by the chip’s value. */
   removeLabel: string;
+  /** Text announced to screen readers when chips are added. Return `''` to stay silent. */
+  addedText: (chips: string[]) => string;
+  /** Text announced to screen readers when chips are removed. Return `''` to stay silent. */
+  removedText: (chips: string[]) => string;
 }
 
 /** The defaults set with `provideBsChipInputConfig()`. */
@@ -215,6 +219,14 @@ export class BsChipInput extends BsValueControl<string[]> {
   readonly createOnBlur = input(this.config.createOnBlur ?? true, { transform: booleanAttribute });
   /** Start of the remove buttons’ accessible names, followed by the chip’s value. */
   readonly removeLabel = input(this.config.removeLabel ?? 'Remove');
+  /** Text announced to screen readers when chips are added. Return `''` to stay silent. */
+  readonly addedText = input<(chips: string[]) => string>(
+    this.config.addedText ?? ((chips) => `Added ${chips.join(', ')}`),
+  );
+  /** Text announced to screen readers when chips are removed. Return `''` to stay silent. */
+  readonly removedText = input<(chips: string[]) => string>(
+    this.config.removedText ?? ((chips) => `Removed ${chips.join(', ')}`),
+  );
   /** Accessible name of the input, when it has no visible label. */
   readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
   /** Validation styles of the input. See `BsControl`. */
@@ -246,7 +258,7 @@ export class BsChipInput extends BsValueControl<string[]> {
       return false;
     }
     this.updateValue([...value, chip]);
-    this.announcer.announce(`Added ${chip}`);
+    this.announce(this.addedText()([chip]));
     return true;
   }
 
@@ -279,7 +291,7 @@ export class BsChipInput extends BsValueControl<string[]> {
     const removed = value.filter((_, i) => indexes.includes(i));
     this.updateValue(value.filter((_, i) => !indexes.includes(i)));
     this.clearSelection();
-    this.announcer.announce(`Removed ${removed.join(', ')}`);
+    this.announce(this.removedText()(removed));
 
     // Focus the chip that took the place of the first removed one, or the input.
     const next = Math.min(...indexes);
@@ -432,6 +444,13 @@ export class BsChipInput extends BsValueControl<string[]> {
     // Clicks on the padding focus the input, like a native text field.
     if (event.target === event.currentTarget) {
       this.focus();
+    }
+  }
+
+  /** Announces a message to screen readers, unless it is empty. */
+  private announce(message: string): void {
+    if (message) {
+      this.announcer.announce(message);
     }
   }
 

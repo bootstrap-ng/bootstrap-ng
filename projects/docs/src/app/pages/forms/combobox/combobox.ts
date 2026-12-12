@@ -342,6 +342,20 @@ const PAGE: DocsPageData = {
           description: 'Accessible description of chips selected for removal.',
         },
         {
+          name: 'addedText',
+          type: '(labels: string[]) => string',
+          default: '“Added French”',
+          description:
+            "Text announced to screen readers when values are added. Return '' to stay silent.",
+        },
+        {
+          name: 'removedText',
+          type: '(labels: string[]) => string',
+          default: '“Removed French”',
+          description:
+            "Text announced to screen readers when values are removed. Return '' to stay silent.",
+        },
+        {
           name: 'inputId',
           type: 'string | null',
           default: 'null',

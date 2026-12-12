@@ -210,6 +210,20 @@ const PAGE: DocsPageData = {
           description: 'Text shown and announced for a file that wasn’t added.',
         },
         {
+          name: 'addedText',
+          type: '(names: string[]) => string',
+          default: '“Added a.txt.”',
+          description:
+            "Text announced to screen readers when files are added. Return '' to stay silent.",
+        },
+        {
+          name: 'removedText',
+          type: '(name: string) => string',
+          default: '“Removed a.txt.”',
+          description:
+            "Text announced to screen readers when a file is removed. Return '' to stay silent.",
+        },
+        {
           name: 'validation',
           type: "'auto' | 'valid' | 'invalid' | 'none'",
           default: "'auto'",

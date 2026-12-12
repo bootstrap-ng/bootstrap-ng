@@ -2,7 +2,13 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { BsFormField, BsFormLabel } from 'bootstrap-ng/forms';
-import { BsComboboxMenu, BsComboboxNoResults, BsComboboxOption } from './combobox';
+import { BsLiveAnnouncer } from 'bootstrap-ng/util';
+import {
+  BsComboboxMenu,
+  BsComboboxNoResults,
+  BsComboboxOption,
+  provideBsComboboxConfig,
+} from './combobox';
 import { BsComboboxInput } from './combobox-input';
 
 const IMPORTS = [
@@ -331,6 +337,32 @@ describe('BsComboboxInput', () => {
       expect(document.activeElement).toBe(chips()[0]);
     });
 
+    it('announces added and removed values with translated texts', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideBsComboboxConfig({
+            addedText: (labels) => `${labels.join(', ')} ajouté`,
+            removedText: () => '',
+          }),
+        ],
+      });
+      const { fixture, host } = await setup({ multiple: true });
+      const combobox = fixture.debugElement
+        .query(
+          (el) =>
+            el.nativeElement instanceof HTMLElement &&
+            el.nativeElement.matches('[bsComboboxInput]'),
+        )
+        .injector.get(BsComboboxInput);
+      const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
+      combobox.add('fr');
+      await fixture.whenStable();
+      combobox.removeValue('fr');
+      await fixture.whenStable();
+      expect(host.language.value).toEqual([]);
+      expect(announce.mock.calls.map(([message]) => message)).toEqual(['French ajouté']);
+    });
+
     it('selects, adds, removes and clears values from code', async () => {
       const { fixture, host } = await setup({ multiple: true });
       const combobox = fixture.debugElement
@@ -340,7 +372,9 @@ describe('BsComboboxInput', () => {
             el.nativeElement.matches('[bsComboboxInput]'),
         )
         .injector.get(BsComboboxInput);
+      const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
       expect(combobox.add('en')).toBe(true);
+      expect(announce).toHaveBeenLastCalledWith('Added English');
       expect(combobox.add('en')).toBe(false);
       combobox.select('fr');
       combobox.select('en');
