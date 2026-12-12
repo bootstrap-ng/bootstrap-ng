@@ -398,8 +398,10 @@ export class BsChipInput extends BsValueControl<string[]> {
       case 'Escape':
         move(last + 1);
         break;
+      // Caps Lock turns the key into 'A'.
       case 'a':
-        if (event.metaKey || event.ctrlKey) {
+      case 'A':
+        if (isSelectAll(event)) {
           event.preventDefault();
           this.selected.set(new Set(this.value().map((_, i) => i)));
         }
@@ -464,4 +466,9 @@ export class BsChipInput extends BsValueControl<string[]> {
   private focusChip(index: number): void {
     this.chips()[index]?.nativeElement.focus();
   }
+}
+
+/** Ctrl+A or Cmd+A, also with Caps Lock on. */
+function isSelectAll(event: KeyboardEvent): boolean {
+  return (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
 }

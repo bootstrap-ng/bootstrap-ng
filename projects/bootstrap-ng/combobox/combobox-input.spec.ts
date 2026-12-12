@@ -290,7 +290,8 @@ describe('BsComboboxInput', () => {
       host.language.setValue(['en', 'fr']);
       await fixture.whenStable();
       input.focus();
-      await press(input, 'a', { ctrlKey: true });
+      // With Caps Lock on, the key is 'A'.
+      await press(input, 'A', { ctrlKey: true });
       expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
       expect(document.activeElement).toBe(chips()[0]);
 
@@ -316,7 +317,7 @@ describe('BsComboboxInput', () => {
       expect(document.activeElement).toBe(chips()[0]);
       await press(chips()[0], 'ArrowRight');
       expect(document.activeElement).toBe(chips()[1]);
-      await press(chips()[1], 'a', { metaKey: true });
+      await press(chips()[1], 'A', { metaKey: true });
       expect(chips().every((c) => c.classList.contains('active'))).toBe(true);
       await press(chips()[1], 'Escape');
       expect(document.activeElement).toBe(input);

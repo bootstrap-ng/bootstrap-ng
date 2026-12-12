@@ -488,7 +488,7 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       event.preventDefault();
       this.selectChip(last, event.shiftKey);
       this.focusChip(last);
-    } else if (event.key === 'a' && (event.metaKey || event.ctrlKey) && !input.value) {
+    } else if (event.key.toLowerCase() === 'a' && isSelectAll(event) && !input.value) {
       event.preventDefault();
       this.selectAllChips();
       this.focusChip(0);
@@ -536,8 +536,10 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       case 'Escape':
         move(last + 1);
         break;
+      // Caps Lock turns the key into 'A'.
       case 'a':
-        if (event.metaKey || event.ctrlKey) {
+      case 'A':
+        if (isSelectAll(event)) {
           event.preventDefault();
           this.selectAllChips();
         }
@@ -701,4 +703,9 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
   private isRtl(): boolean {
     return getComputedStyle(this.inputElement().nativeElement).direction === 'rtl';
   }
+}
+
+/** Ctrl+A or Cmd+A, also with Caps Lock on. */
+function isSelectAll(event: KeyboardEvent): boolean {
+  return (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
 }
