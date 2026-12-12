@@ -7,7 +7,6 @@ import {
   effect,
   ElementRef,
   EmbeddedViewRef,
-  HostAttributeToken,
   inject,
   Injector,
   input,
@@ -22,6 +21,7 @@ import {
   adjacentTabbable,
   autoPosition,
   BsPlacement,
+  replaceDescribedBy,
   tabbables,
   uniqueId,
   waitForTransition,
@@ -59,7 +59,6 @@ const HOVER_HIDE_GRACE = 100;
  */
 @Directive({
   host: {
-    '[attr.aria-describedby]': 'describedBy()',
     '[attr.aria-expanded]': 'triggers().includes("click") ? isOpen() : null',
     '(mouseenter)': 'onTrigger("hover", true)',
     '(mouseleave)': 'onTrigger("hover", false)',
@@ -74,10 +73,6 @@ export abstract class BsFloatingTip implements OnDestroy {
   protected readonly document = inject(DOCUMENT);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
-  /** The trigger's own `aria-describedby`, kept alongside the tip's id. */
-  private readonly ownDescribedBy = inject(new HostAttributeToken('aria-describedby'), {
-    optional: true,
-  });
   private readonly config = this.injectConfig();
 
   /** Where the tip appears. `start` and `end` follow the text direction. */
@@ -103,10 +98,6 @@ export abstract class BsFloatingTip implements OnDestroy {
 
   protected readonly triggers = computed(() =>
     (this.trigger() ?? this.defaultTrigger).split(/\s+/).filter(Boolean),
-  );
-  private readonly tipDescribedBy = signal<string | null>(null);
-  protected readonly describedBy = computed(
-    () => [this.ownDescribedBy, this.tipDescribedBy()].filter(Boolean).join(' ') || null,
   );
 
   /** `tooltip` or `popover`: the prefix of Bootstrap's classes. */
@@ -215,7 +206,8 @@ export abstract class BsFloatingTip implements OnDestroy {
     this.openState.set(true);
 
     const tip = this.tip ?? this.createTip();
-    this.tipDescribedBy.set(this.tipId);
+    // Added to the trigger's own ids and those of other directives, such as a form field's help text.
+    replaceDescribedBy(this.element, [], [this.tipId]);
     this.document.addEventListener('keydown', this.onDocumentKeydown);
     if (this.triggers().includes('focus')) {
       this.document.addEventListener('pointerdown', this.onDocumentPointerdown, true);
@@ -421,6 +413,6 @@ export abstract class BsFloatingTip implements OnDestroy {
     this.destroyViews();
     this.tip?.remove();
     this.tip = null;
-    this.tipDescribedBy.set(null);
+    replaceDescribedBy(this.element, [this.tipId], []);
   }
 }

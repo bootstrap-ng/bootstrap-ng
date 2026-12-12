@@ -8,4 +8,5 @@ export { BsLiveAnnouncer } from './announcer';
 export { configToken, provideConfig } from './config';
 export { autoPosition, containsFloating } from './floating';
 export { adjacentTabbable, tabbables } from './focus';
+export { replaceDescribedBy } from './id';
 export { MODAL_GUEST_ATTRIBUTE, modalHost, releaseModalGuests } from './modal';

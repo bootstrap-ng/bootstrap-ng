@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { BsFormControl, BsFormField, BsFormText } from 'bootstrap-ng/forms';
 import { BsTooltip } from './tooltip';
 
 @Component({
@@ -239,6 +240,31 @@ describe('BsTooltip', () => {
       await vi.waitFor(() => expect(tooltip()).toBeNull());
       await fixture.whenStable();
       expect(button.getAttribute('aria-describedby')).toBe('hint');
+    });
+
+    it('keeps the help text of a form control in aria-describedby', async () => {
+      @Component({
+        imports: [BsTooltip, BsFormControl, BsFormField, BsFormText],
+        template: `
+          <div bsFormField style="position: fixed; top: -1000px">
+            <input bsFormControl bsTooltip="Tip" aria-label="Name" />
+            <div bsFormText id="help">Help</div>
+          </div>
+        `,
+      })
+      class FieldHost {}
+      const fixture = TestBed.createComponent(FieldHost);
+      await fixture.whenStable();
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+      expect(input.getAttribute('aria-describedby')).toBe('help');
+      input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await vi.waitFor(() => expect(tooltip()).not.toBeNull());
+      await fixture.whenStable();
+      expect(input.getAttribute('aria-describedby')).toBe(`help ${tooltip()!.id}`);
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await vi.waitFor(() => expect(tooltip()).toBeNull());
+      await fixture.whenStable();
+      expect(input.getAttribute('aria-describedby')).toBe('help');
     });
 
     it('removes its tooltip when destroyed', async () => {
