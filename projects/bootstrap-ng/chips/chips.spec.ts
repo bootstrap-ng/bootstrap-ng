@@ -376,6 +376,10 @@ describe('BsChipInput', () => {
     const { fixture, chips, component } = await setup();
     chips()[0].click();
     await fixture.whenStable();
+    const shifted = new KeyboardEvent('keydown', { key: 'A', ctrlKey: true, shiftKey: true });
+    chips()[0].dispatchEvent(shifted);
+    await fixture.whenStable();
+    expect(chips().filter((chip) => chip.classList.contains('active')).length).toBe(1);
     const plain = new KeyboardEvent('keydown', { key: 'a', cancelable: true });
     chips()[0].dispatchEvent(plain);
     expect(plain.defaultPrevented).toBe(false);
@@ -389,7 +393,8 @@ describe('BsChipInput', () => {
     component.tags.setValue(['X', 'Y']);
     await fixture.whenStable();
     chips()[1].click();
-    chips()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'a', metaKey: true }));
+    // With Caps Lock on, the key is 'A'.
+    chips()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'A', metaKey: true }));
     await fixture.whenStable();
     expect(chips().every((chip) => chip.classList.contains('active'))).toBe(true);
   });
