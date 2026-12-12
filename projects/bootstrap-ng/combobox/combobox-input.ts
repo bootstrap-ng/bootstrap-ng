@@ -169,6 +169,14 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
   readonly removeLabel = input(this.config.removeLabel ?? 'Remove');
   /** Accessible description of chips selected for removal. */
   readonly selectedChipText = input(this.config.selectedChipText ?? 'Selected for removal');
+  /** Text announced to screen readers when values are added. Return `''` to stay silent. */
+  readonly addedText = input<(labels: string[]) => string>(
+    this.config.addedText ?? ((labels) => `Added ${labels.join(', ')}`),
+  );
+  /** Text announced to screen readers when values are removed. Return `''` to stay silent. */
+  readonly removedText = input<(labels: string[]) => string>(
+    this.config.removedText ?? ((labels) => `Removed ${labels.join(', ')}`),
+  );
   /** Id of the text field, for a `<label for>`. Generated when not set. */
   readonly inputId = input<string | null>(null);
   /** Accessible name of the field, when it has no visible label. */
@@ -333,7 +341,7 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       return true;
     }
     this.updateValue([...this.values(), value]);
-    this.announcer.announce(`Added ${this.labelFor(value)}`);
+    this.announce(this.addedText()([this.labelFor(value)]));
     return true;
   }
 
@@ -573,7 +581,13 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     }
   }
 
-  /** Removes the chips at `indexes`, skipping disabled ones. */
+  /** Announces a message to screen readers, unless it is empty. */
+  private announce(message: string): void {
+    if (message) {
+      this.announcer.announce(message);
+    }
+  }
+
   /** Removes the values of the chips at `indexes`, except disabled ones. Returns whether any were. */
   protected removeAt(indexes: number[], moveFocus = true): boolean {
     const chips = this.chips();
@@ -581,10 +595,10 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     if (this.isDisabled() || !removable.length) {
       return false;
     }
-    const removed = removable.map((i) => chips[i]?.label);
+    const removed = removable.map((i) => chips[i]?.label ?? '');
     this.updateValue(this.values().filter((_, i) => !removable.includes(i)));
     this.clearChipSelection();
-    this.announcer.announce(`Removed ${removed.join(', ')}`);
+    this.announce(this.removedText()(removed));
     if (!moveFocus) {
       return true;
     }

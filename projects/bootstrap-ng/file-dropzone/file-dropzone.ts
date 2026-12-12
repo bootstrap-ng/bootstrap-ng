@@ -144,6 +144,10 @@ export interface BsFileDropzoneConfig {
   formatSize: (bytes: number) => string;
   /** Text shown and announced for a file that wasn’t added. Override it to translate. */
   rejectionText: (rejection: BsFileRejection) => string;
+  /** Text announced to screen readers when files are added. Return `''` to stay silent. */
+  addedText: (names: string[]) => string;
+  /** Text announced to screen readers when a file is removed. Return `''` to stay silent. */
+  removedText: (name: string) => string;
 }
 
 /** The defaults set with `provideBsFileDropzoneConfig()`. */
@@ -347,6 +351,14 @@ export class BsFileDropzone extends BsValueControl<File[]> {
   readonly rejectionText = input<(rejection: BsFileRejection) => string>(
     this.config.rejectionText ?? ((rejection) => this.defaultRejectionText(rejection)),
   );
+  /** Text announced to screen readers when files are added. Return `''` to stay silent. */
+  readonly addedText = input<(names: string[]) => string>(
+    this.config.addedText ?? ((names) => `Added ${names.join(', ')}.`),
+  );
+  /** Text announced to screen readers when a file is removed. Return `''` to stay silent. */
+  readonly removedText = input<(name: string) => string>(
+    this.config.removedText ?? ((name) => `Removed ${name}.`),
+  );
 
   /** Emits the files that were left out of a selection or drop, and why. */
   readonly rejected = output<BsFileRejection[]>();
@@ -444,10 +456,13 @@ export class BsFileDropzone extends BsValueControl<File[]> {
     this.rejections.set(rejected);
     const messages = rejected.map((rejection) => this.rejectionText()(rejection));
     if (added.length) {
-      messages.unshift(`Added ${added.map((file) => file.name).join(', ')}.`);
+      messages.unshift(this.addedText()(added.map((file) => file.name)));
     }
-    if (messages.length) {
-      this.announcer.announce(messages.join(' '), rejected.length ? 'assertive' : 'polite');
+    if (messages.some(Boolean)) {
+      this.announcer.announce(
+        messages.filter(Boolean).join(' '),
+        rejected.length ? 'assertive' : 'polite',
+      );
     }
     if (rejected.length) {
       this.rejected.emit(rejected);
@@ -464,7 +479,10 @@ export class BsFileDropzone extends BsValueControl<File[]> {
     }
     this.updateValue(files.filter((other) => other !== file));
     this.rejections.set([]);
-    this.announcer.announce(`Removed ${file.name}.`);
+    const message = this.removedText()(file.name);
+    if (message) {
+      this.announcer.announce(message);
+    }
     // The remove button goes away with the file, so keep focus in the control.
     this.focus();
   }

@@ -141,11 +141,15 @@ export class App {
       inputs:
         'emptyText, loadingText, selectAllLabel, selectHeader, rowLabel, detailHeader, expandLabel, resizeLabel, sortAnnouncement',
     },
-    { name: 'Chips', path: '/forms/chips', inputs: 'removeLabel, and aria-label on bsChipDismiss' },
+    {
+      name: 'Chips',
+      path: '/forms/chips',
+      inputs: 'removeLabel, addedText, removedText, and aria-label on bsChipDismiss',
+    },
     {
       name: 'Combobox',
       path: '/forms/combobox',
-      inputs: 'countText, removeLabel, selectedChipText',
+      inputs: 'countText, removeLabel, selectedChipText, addedText, removedText',
     },
     {
       name: 'Datepicker',
@@ -156,7 +160,7 @@ export class App {
     {
       name: 'File dropzone',
       path: '/forms/file-dropzone',
-      inputs: 'removeLabel, fileListLabel, formatSize, rejectionText',
+      inputs: 'removeLabel, fileListLabel, formatSize, rejectionText, addedText, removedText',
     },
     { name: 'Form control', path: '/forms/form-control', inputs: 'clearLabel' },
     {

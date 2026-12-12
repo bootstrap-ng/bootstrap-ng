@@ -141,12 +141,13 @@ export const appConfig: ApplicationConfig = {
     {
       fn: 'provideBsChipInputConfig',
       path: '/forms/chips',
-      inputs: 'separator, allowDuplicates, createOnBlur, dismissible, removeLabel',
+      inputs:
+        'separator, allowDuplicates, createOnBlur, dismissible, removeLabel, addedText, removedText',
     },
     {
       fn: 'provideBsComboboxConfig',
       path: '/forms/combobox',
-      inputs: 'size, countText, removeLabel, selectedChipText',
+      inputs: 'size, countText, removeLabel, selectedChipText, addedText, removedText',
     },
     {
       fn: 'provideBsDatepickerConfig',
@@ -158,7 +159,7 @@ export const appConfig: ApplicationConfig = {
       fn: 'provideBsFileDropzoneConfig',
       path: '/forms/file-dropzone',
       inputs:
-        'maxFileSize, fileList, thumbnails, size, removeLabel, fileListLabel, formatSize, rejectionText',
+        'maxFileSize, fileList, thumbnails, size, removeLabel, fileListLabel, formatSize, rejectionText, addedText, removedText',
     },
     { fn: 'provideBsFormControlConfig', path: '/forms/form-control', inputs: 'clearLabel' },
     {

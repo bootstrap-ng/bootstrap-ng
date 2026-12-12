@@ -546,6 +546,36 @@ describe('BsChipInput', () => {
     expect(component.tags.value).toEqual(['One', 'Two']);
   });
 
+  it('announces added and removed chips with translated texts', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideBsChipInputConfig({
+          addedText: (chips) => `${chips.join(', ')} ajouté`,
+          removedText: () => '',
+        }),
+      ],
+    });
+    @Component({
+      imports: [BsChipInput],
+      template: `<div bsChipInput aria-label="Tags" [(value)]="tags"></div>`,
+    })
+    class TextHost {
+      readonly tags = signal(['a']);
+    }
+    const fixture = TestBed.createComponent(TextHost);
+    await fixture.whenStable();
+    const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector('input')!;
+    input.value = 'b,';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    root.querySelector<HTMLButtonElement>('.chip button')!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.tags()).toEqual(['b']);
+    expect(announce.mock.calls.map(([message]) => message)).toEqual(['b ajouté']);
+  });
+
   it('takes defaults from provideBsChipInputConfig', async () => {
     TestBed.configureTestingModule({
       providers: [provideBsChipInputConfig({ separator: ';', removeLabel: 'Retirer' })],

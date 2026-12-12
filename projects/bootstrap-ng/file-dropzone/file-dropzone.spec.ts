@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import fc from 'fast-check';
 import { BsLiveAnnouncer } from 'bootstrap-ng/util';
-import { BsFileDropzone, BsFileRejection, formatFileSize } from './file-dropzone';
+import {
+  BsFileDropzone,
+  BsFileRejection,
+  formatFileSize,
+  provideBsFileDropzoneConfig,
+} from './file-dropzone';
 import { BsFormField, BsFormLabel, BsInvalidFeedback } from 'bootstrap-ng/forms';
 
 const file = (name: string, size = 10, type = '') =>
@@ -199,6 +204,23 @@ describe('BsFileDropzone', () => {
       'Added b.txt. c.png isn’t an accepted file type.',
       'assertive',
     );
+  });
+
+  it('announces added and removed files with translated texts', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideBsFileDropzoneConfig({
+          addedText: (names) => `${names.join(', ')} ajouté.`,
+          removedText: (name) => `${name} retiré.`,
+        }),
+      ],
+    });
+    const { select, host } = await setup();
+    const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
+    await select(file('a.txt'));
+    expect(announce).toHaveBeenLastCalledWith('a.txt ajouté.', 'polite');
+    host.querySelector<HTMLButtonElement>('.list-group-item button')!.click();
+    expect(announce).toHaveBeenLastCalledWith('a.txt retiré.');
   });
 
   it('removes files with their buttons and moves focus to the input', async () => {

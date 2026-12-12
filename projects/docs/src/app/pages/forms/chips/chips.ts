@@ -213,6 +213,20 @@ const PAGE: DocsPageData = {
           description: 'Start of the remove buttons’ accessible names, followed by the chip.',
         },
         {
+          name: 'addedText',
+          type: '(chips: string[]) => string',
+          default: '“Added Design”',
+          description:
+            "Text announced to screen readers when chips are added. Return '' to stay silent.",
+        },
+        {
+          name: 'removedText',
+          type: '(chips: string[]) => string',
+          default: '“Removed Design”',
+          description:
+            "Text announced to screen readers when chips are removed. Return '' to stay silent.",
+        },
+        {
           name: 'aria-label',
           type: 'string | null',
           default: 'null',
