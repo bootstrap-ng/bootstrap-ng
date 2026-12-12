@@ -190,7 +190,10 @@ export class BsDrawerToggle {
   protected onSpace(event: Event): void {
     if (!this.isButton) {
       event.preventDefault();
-      this.drawer().toggle();
+      // Holding Space repeats keydown, but a button activates only once.
+      if (!(event instanceof KeyboardEvent && event.repeat)) {
+        this.drawer().toggle();
+      }
     }
   }
 }

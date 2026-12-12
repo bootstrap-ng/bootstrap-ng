@@ -538,7 +538,10 @@ export class BsMenuToggle {
   protected onSpace(event: Event): void {
     if (!this.isButton) {
       event.preventDefault();
-      this.menu().toggle();
+      // Holding Space repeats keydown, but a button activates only once.
+      if (!(event instanceof KeyboardEvent && event.repeat)) {
+        this.menu().toggle();
+      }
     }
   }
 

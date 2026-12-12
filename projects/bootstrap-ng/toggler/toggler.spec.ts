@@ -48,6 +48,13 @@ describe('BsToggler', () => {
     await fixture.whenStable();
     expect(self.classList).not.toContain('highlight');
     expect(host.last).toBe(false);
+    self.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    await fixture.whenStable();
+    expect(self.classList).toContain('highlight');
+    // Holding Space repeats keydown, which doesn't toggle again.
+    self.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', repeat: true }));
+    await fixture.whenStable();
+    expect(self.classList).toContain('highlight');
   });
 
   it('toggles an attribute on a target', async () => {

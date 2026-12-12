@@ -98,6 +98,18 @@ describe('BsDrawer', () => {
     await fixture.whenStable();
     expect(space.defaultPrevented).toBe(true);
     expect(host.open()).toBe(true);
+
+    // Holding Space repeats keydown, which doesn't toggle again.
+    const repeat = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(repeat);
+    await fixture.whenStable();
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(host.open()).toBe(true);
   });
 
   it('opens inline without a backdrop when scroll is on', async () => {
