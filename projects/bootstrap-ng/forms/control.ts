@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { FormGroupDirective, NgControl, NgForm } from '@angular/forms';
 import { FORM_FIELD, FormField } from '@angular/forms/signals';
-import { uniqueId } from 'bootstrap-ng/util';
+import { replaceDescribedBy, uniqueId } from 'bootstrap-ng/util';
 import { BsFormFloating } from './floating';
 import { BsFormField } from './form-field';
 import { BsValidate } from './validate';
@@ -56,7 +56,6 @@ interface ControlStatus {
     '[class.is-valid]': "state() === 'valid'",
     '[class.is-invalid]': "state() === 'invalid'",
     '[attr.aria-invalid]': "state() === 'invalid' ? 'true' : null",
-    '[attr.aria-describedby]': 'describedBy()',
     '(focusout)': 'nativeTouched.set(true); syncNative()',
     '(input)': 'syncNative()',
     '(change)': 'syncNative()',
@@ -69,11 +68,11 @@ export class BsControl {
   private readonly floating = inject(BsFormFloating, { optional: true });
   private readonly validate = inject(BsValidate, { optional: true });
   private readonly controlHost = inject(BS_CONTROL_HOST, { optional: true });
-  private readonly ngForm =
-    inject(FormGroupDirective, { optional: true }) ?? inject(NgForm, { optional: true });
   private readonly staticDescribedBy = inject(new HostAttributeToken('aria-describedby'), {
     optional: true,
   });
+  private readonly ngForm =
+    inject(FormGroupDirective, { optional: true }) ?? inject(NgForm, { optional: true });
 
   /** Element id. Generated when not set. */
   readonly id = input(
@@ -116,10 +115,8 @@ export class BsControl {
     return status.valid && this.validate?.showValid() ? 'valid' : null;
   });
 
-  protected readonly describedBy = computed(() => {
-    const ids = [this.staticDescribedBy, ...(this.field?.describedBy(this.state()) ?? [])];
-    return ids.filter(Boolean).join(' ') || null;
-  });
+  /** Ids of the field's help text and the feedback that matches the state. */
+  protected readonly describedBy = computed(() => this.field?.describedBy(this.state()) ?? []);
 
   private readonly status = computed<ControlStatus | null>(() => {
     const binding = this.binding();
@@ -150,6 +147,19 @@ export class BsControl {
       const subscription = this.ngForm.ngSubmit.subscribe(() => this.formSubmitted.set(true));
       destroyRef.onDestroy(() => subscription.unsubscribe());
     }
+
+    // Shares `aria-describedby` with the template and other directives, such as a tooltip.
+    // After hydration, the attribute still holds the ids the server generated, so the first
+    // run replaces every id the template didn't set.
+    const templateIds = (this.staticDescribedBy ?? '').split(/\s+/);
+    let describedBy = (this.element.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter((id) => id && !templateIds.includes(id));
+    effect(() => {
+      const ids = this.describedBy();
+      untracked(() => replaceDescribedBy(this.element, describedBy, ids));
+      describedBy = ids;
+    });
 
     // Read native validity when the form is submitted before the control was touched.
     effect(() => {
