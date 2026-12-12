@@ -149,6 +149,56 @@ describe('BsFormControl', () => {
     });
   });
 
+  it('follows a control bound later with [formControl]', async () => {
+    @Component({
+      imports: [ReactiveFormsModule, BsFormControl],
+      template: `<input bsFormControl [formControl]="control()" aria-label="Name" />`,
+    })
+    class Host {
+      readonly control = signal(new FormControl('Mark', Validators.required));
+    }
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    const next = new FormControl('', Validators.required);
+    next.markAsTouched();
+    fixture.componentInstance.control.set(next);
+    await fixture.whenStable();
+    expect(input.classList).toContain('is-invalid');
+
+    next.setValue('Jacob');
+    await fixture.whenStable();
+    expect(input.classList).not.toContain('is-invalid');
+  });
+
+  it('follows a group bound later with [formGroup]', async () => {
+    @Component({
+      imports: [ReactiveFormsModule, BsFormControl],
+      template: `
+        <form [formGroup]="group()">
+          <input bsFormControl formControlName="name" aria-label="Name" />
+        </form>
+      `,
+    })
+    class Host {
+      readonly group = signal(
+        new FormGroup({ name: new FormControl('Mark', Validators.required) }),
+      );
+    }
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    const next = new FormGroup({ name: new FormControl('', Validators.required) });
+    next.markAllAsTouched();
+    fixture.componentInstance.group.set(next);
+    await fixture.whenStable();
+    expect(input.classList).toContain('is-invalid');
+
+    next.controls.name.setValue('Jacob');
+    await fixture.whenStable();
+    expect(input.classList).not.toContain('is-invalid');
+  });
+
   it('follows ngModel', async () => {
     @Component({
       imports: [FormsModule, BsFormControl],
