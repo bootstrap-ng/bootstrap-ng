@@ -102,7 +102,11 @@ export class BsControl {
     }
 
     const status = this.status();
-    const submitted = this.formSubmitted() || !!this.validate?.submitted();
+    // An Angular form knows when it was submitted and when `resetForm()` cleared that.
+    const submitted =
+      this.ngForm && this.binding()?.kind === 'reactive'
+        ? this.formSubmitted()
+        : !!this.validate?.submitted();
     if (!status || !(status.touched || submitted)) {
       return null;
     }
@@ -211,7 +215,8 @@ export class BsControl {
           invalid: control.invalid,
           touched: control.touched,
         });
-        this.formSubmitted.set(!!this.ngForm?.submitted);
+        // `resetForm()` clears `submitted` only after the controls emitted their reset events.
+        queueMicrotask(() => this.formSubmitted.set(!!this.ngForm?.submitted));
       };
       sync();
       let subscription = control.events.subscribe(sync);

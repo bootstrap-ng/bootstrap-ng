@@ -8,6 +8,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Chips and combobox: Ctrl+A or Cmd+A selects every chip with Caps Lock on too.
 - Chips, combobox and file dropzone: the screen reader announcements of added and removed items can be translated with new `addedText` and `removedText` inputs and config options. They were always in English.
 - Forms: validation styles follow the new control when `[formControl]` or `[formGroup]` is bound to another control or group after the first render.
+- Forms: controls stop showing as invalid after `resetForm()` on a submitted Reactive Forms or `ngModel` form.
 - Drawer: a `responsive` drawer laid out inline at its breakpoint no longer opens as a modal from its toggle, `show()` or `[open]`, and an open drawer that turns inline closes. New `isInline` signal.
 - Popover and tooltip: with `trigger="click focus"`, a second click on the trigger closes the tip even though the trigger still has focus.
 - Nav overflow: items the app hides, for example with `.d-none`, stay hidden and out of the "More" menu, and showing or hiding an item measures the nav again.
