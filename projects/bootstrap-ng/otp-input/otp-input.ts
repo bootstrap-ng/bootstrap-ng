@@ -28,6 +28,22 @@ const TYPES: Record<BsOtpType, { inputmode: string; pattern: string; filter: Reg
 
 const MASK_CHARACTER = '•';
 
+/**
+ * Turns full-width letters and digits, as typed with a Japanese, Chinese or Korean input
+ * method or found in codes sent in those languages, and other scripts' digits, such as
+ * Arabic-Indic ones, into ASCII.
+ */
+function toAscii(value: string): string {
+  return value.normalize('NFKC').replace(/(?![0-9])\p{Nd}/gu, (digit) => {
+    // Unicode encodes each script's digits as a run of ten from zero.
+    let zero = digit.codePointAt(0) ?? 0;
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) {
+      zero--;
+    }
+    return String(((digit.codePointAt(0) ?? 0) - zero) % 10);
+  });
+}
+
 interface OtpSlot {
   char: string;
   active: boolean;
@@ -209,13 +225,16 @@ export class BsOtpInput {
       return;
     }
     // Autofill or IME input: filter the whole value.
-    const sanitized = this.sanitize(this.element.value);
-    if (sanitized !== this.element.value) {
+    const value = this.element.value;
+    let caret = this.element.selectionStart ?? value.length;
+    const sanitized = this.sanitize(value);
+    if (sanitized !== value) {
       this.setValue(sanitized);
+      // A typed full-width or native digit turns into one ASCII digit: keep the caret after it.
+      caret = sanitized.length === value.length ? caret : sanitized.length;
     }
     if (this.document.activeElement === this.element) {
       // After typing, move to the next slot; after autofill, to the first empty one.
-      const caret = this.element.selectionStart ?? this.element.value.length;
       this.selectSlot(Math.min(caret, this.firstEmptyIndex()));
     }
     this.afterChange();
@@ -360,6 +379,6 @@ export class BsOtpInput {
   }
 
   private sanitize(value: string): string {
-    return value.replace(this.type().filter, '').slice(0, this.maxlength());
+    return toAscii(value).replace(this.type().filter, '').slice(0, this.maxlength());
   }
 }
