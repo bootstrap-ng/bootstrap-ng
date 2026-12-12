@@ -172,6 +172,23 @@ describe('BsOtp', () => {
     expect(component.done()).toBe('654321');
   });
 
+  it('turns full-width and native digits into ASCII', async () => {
+    const { fixture, input, paste, component } = await setup();
+    const event = await paste('１２３－４５６');
+    expect(event.defaultPrevented).toBe(true);
+    expect(component.code.value).toBe('123456');
+    expect(component.done()).toBe('123456');
+
+    component.code.setValue('');
+    await fixture.whenStable();
+    input.focus();
+    await fixture.whenStable();
+    await press('٤۵५');
+    await fixture.whenStable();
+    expect(component.code.value).toBe('455');
+    expect(input.selectionStart).toBe(3);
+  });
+
   it('pastes a partial code over the selection', async () => {
     const { input, paste, component } = await setup();
     component.code.setValue('123456');
