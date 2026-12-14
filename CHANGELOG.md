@@ -2,24 +2,24 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.17 - 2026-12-14
 
-- Forms: in a `bsValidate` form, picking a radio clears the invalid style from the other radios of its group too.
+- Avatar: with server-side rendering, an image that fails to load before the page hydrates now falls back to the initials.
 - Chips and combobox: Ctrl+A or Cmd+A selects every chip with Caps Lock on too.
 - Chips, combobox and file dropzone: the screen reader announcements of added and removed items can be translated with new `addedText` and `removedText` inputs and config options. They were always in English.
-- Forms: validation styles follow the new control when `[formControl]` or `[formGroup]` is bound to another control or group after the first render.
-- Forms: controls stop showing as invalid after `resetForm()` on a submitted Reactive Forms or `ngModel` form.
-- OTP input: full-width digits and letters, as typed with Japanese, Chinese or Korean input methods or pasted from codes in those languages, and other scripts' digits, such as Arabic-Indic, are entered as ASCII instead of dropped.
-- Tooltip and popover: on a form control, such as a `bsFormControl` in a `bsFormField`, the trigger's `aria-describedby` keeps the field's help text and feedback alongside the tip.
 - Collapse, drawer, menu and toggler: holding Space on a toggle that isn't a `<button>` toggles it once, like a button, instead of over and over.
-- Drawer: a `responsive` drawer laid out inline at its breakpoint no longer opens as a modal from its toggle, `show()` or `[open]`, and an open drawer that turns inline closes. New `isInline` signal.
-- Popover and tooltip: with `trigger="click focus"`, a second click on the trigger closes the tip even though the trigger still has focus.
-- Nav overflow: items the app hides, for example with `.d-none`, stay hidden and out of the "More" menu, and showing or hiding an item measures the nav again.
-- Avatar: with server-side rendering, an image that fails to load before the page hydrates now falls back to the initials.
-- File dropzone: sizes that round up to 1,000 of a unit show in the next unit, such as “1 MB” instead of “1,000 kB”.
-- Tabs: tab keys with spaces, such as `bsTab="my account"`, give valid tab and pane ids, so `aria-controls` and `aria-labelledby` point at one element.
 - Combobox: `removeValue()` returns `false` when the value's chip is disabled or the combobox is disabled, as it removes nothing.
 - Datepicker: typed dates in formats with two-digit years of other calendars, such as Thai short dates (`27/11/69`), are read as the right year.
+- Drawer: a `responsive` drawer laid out inline at its breakpoint no longer opens as a modal from its toggle, `show()` or `[open]`, and an open drawer that turns inline closes. New `isInline` signal.
+- File dropzone: sizes that round up to 1,000 of a unit show in the next unit, such as “1 MB” instead of “1,000 kB”.
+- Forms: controls stop showing as invalid after `resetForm()` on a submitted Reactive Forms or `ngModel` form.
+- Forms: in a `bsValidate` form, picking a radio clears the invalid style from the other radios of its group too.
+- Forms: validation styles follow the new control when `[formControl]` or `[formGroup]` is bound to another control or group after the first render.
+- Nav overflow: items the app hides, for example with `.d-none`, stay hidden and out of the "More" menu, and showing or hiding an item measures the nav again.
+- OTP input: full-width digits and letters, as typed with Japanese, Chinese or Korean input methods or pasted from codes in those languages, and other scripts' digits, such as Arabic-Indic, are entered as ASCII instead of dropped.
+- Popover and tooltip: with `trigger="click focus"`, a second click on the trigger closes the tip even though the trigger still has focus.
+- Tabs: tab keys with spaces, such as `bsTab="my account"`, give valid tab and pane ids, so `aria-controls` and `aria-labelledby` point at one element.
+- Tooltip and popover: on a form control, such as a `bsFormControl` in a `bsFormField`, the trigger's `aria-describedby` keeps the field's help text and feedback alongside the tip.
 
 ## 6.0.0-alpha.16 - 2026-12-11
 
