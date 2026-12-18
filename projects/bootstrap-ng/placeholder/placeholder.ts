@@ -18,8 +18,8 @@ import { computed, Directive, input, numberAttribute } from '@angular/core';
   },
 })
 export class BsPlaceholder {
-  /** Width in grid columns, from 1 to 12. */
-  readonly width = input(12, { transform: numberAttribute });
+  /** Width in grid columns, from 1 to 12. Values that aren't numbers give the full 12. */
+  readonly width = input(12, { transform: (value: unknown) => numberAttribute(value, 12) });
   /** Height of the placeholder. */
   readonly size = input<'xs' | 'sm' | 'md' | 'lg'>('md');
 
