@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { BS_CLOSE_BUTTON_CONFIG, BsCloseButton } from 'bootstrap-ng/close-button';
+import { BsIcon } from 'bootstrap-ng/icon';
 import { BsTheme, MODAL_GUEST_ATTRIBUTE, modalHost, themeClass } from 'bootstrap-ng/util';
 import { BS_TOAST_CONFIG, BsToast, BsToastClose } from './toast';
 
@@ -34,6 +35,18 @@ export interface BsToastOptions {
   title?: string;
   /** Small text next to the title, such as "just now". */
   subtitle?: string;
+  /**
+   * Name of an icon to show before the title, such as `exclamation-triangle-fill`. In a
+   * toast without a title it goes before the body.
+   */
+  icon?: string;
+  /** Library of the icon. Defaults to the icon registry's default library. */
+  iconLibrary?: string;
+  /**
+   * Accessible name of the icon, such as `'Warning:'`. Without it the icon is decorative
+   * and hidden from screen readers.
+   */
+  iconLabel?: string;
   /** Theme color of the toast. */
   theme?: BsTheme;
   /** Hides the toast after `delay`. Defaults to `true`. */
@@ -73,7 +86,7 @@ const PLACEMENT_CLASSES: Record<BsToastPlacement, string> = {
 /** @internal Fixed `.toast-container` that renders the toasts of `BsToaster`. */
 @Component({
   selector: 'bs-toaster',
-  imports: [BsToast, BsToastClose, BsCloseButton, NgTemplateOutlet],
+  imports: [BsToast, BsToastClose, BsCloseButton, BsIcon, NgTemplateOutlet],
   host: {
     '[class]': '"toast-container position-fixed p-3 " + placementClass()',
   },
@@ -90,6 +103,13 @@ const PLACEMENT_CLASSES: Record<BsToastPlacement, string> = {
         (hidden)="remove(toast)">
         @if (toast.options.title) {
           <div class="toast-header">
+            @if (toast.options.icon; as icon) {
+              <bs-icon
+                class="flex-shrink-0 me-3"
+                [name]="icon"
+                [library]="toast.options.iconLibrary ?? null"
+                [label]="toast.options.iconLabel ?? null" />
+            }
             <strong class="me-auto">{{ toast.options.title }}</strong>
             @if (toast.options.subtitle) {
               <small>{{ toast.options.subtitle }}</small>
@@ -100,20 +120,24 @@ const PLACEMENT_CLASSES: Record<BsToastPlacement, string> = {
               [aria-label]="toast.options.closeLabel ?? closeLabel"></button>
           </div>
           <div class="toast-body">
-            <ng-container
-              [ngTemplateOutlet]="asTemplate(toast.options.body)"
-              [ngTemplateOutletContext]="{ $implicit: toast.ref }" />{{
-              asText(toast.options.body)
-            }}
+            <ng-container *ngTemplateOutlet="body; context: { $implicit: toast }" />
           </div>
         } @else {
           <div class="d-flex">
-            <div class="toast-body">
-              <ng-container
-                [ngTemplateOutlet]="asTemplate(toast.options.body)"
-                [ngTemplateOutletContext]="{ $implicit: toast.ref }" />{{
-                asText(toast.options.body)
-              }}
+            <div class="toast-body" [class.d-flex]="toast.options.icon">
+              @if (toast.options.icon; as icon) {
+                <span class="toast-icon d-flex align-items-center flex-shrink-0 me-3">
+                  <bs-icon
+                    [name]="icon"
+                    [library]="toast.options.iconLibrary ?? null"
+                    [label]="toast.options.iconLabel ?? null" />
+                </span>
+                <div>
+                  <ng-container *ngTemplateOutlet="body; context: { $implicit: toast }" />
+                </div>
+              } @else {
+                <ng-container *ngTemplateOutlet="body; context: { $implicit: toast }" />
+              }
             </div>
             <button
               bsCloseButton
@@ -123,6 +147,18 @@ const PLACEMENT_CLASSES: Record<BsToastPlacement, string> = {
           </div>
         }
       </div>
+    }
+
+    <ng-template #body let-toast>
+      <ng-container
+        [ngTemplateOutlet]="asTemplate(toast.options.body)"
+        [ngTemplateOutletContext]="{ $implicit: toast.ref }" />{{ asText(toast.options.body) }}
+    </ng-template>
+  `,
+  // Keeps the icon of a toast without a title centered on the first line of the body.
+  styles: `
+    .toast-icon {
+      block-size: 1lh;
     }
   `,
 })

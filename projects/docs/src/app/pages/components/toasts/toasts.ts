@@ -4,6 +4,8 @@ import { ToastBasicExample } from './examples/basic';
 import basicHtml from './examples/basic.html' with { loader: 'text' };
 import { ToastStaticExample } from './examples/static';
 import staticHtml from './examples/static.html' with { loader: 'text' };
+import { ToastIconExample } from './examples/icon';
+import iconHtml from './examples/icon.html' with { loader: 'text' };
 import { ToastStackExample } from './examples/stack';
 import stackHtml from './examples/stack.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
@@ -33,6 +35,14 @@ const PAGE: DocsPageData = {
         'Set <code>open</code> and <code>[autohide]="false"</code> to keep a toast on the page until it is closed.',
       example: ToastStaticExample,
       html: staticHtml,
+    },
+    {
+      id: 'icon',
+      title: 'With an icon',
+      description:
+        'Put an <a href="components/icon">icon</a> in the header before the title. Toasts shown with <code>BsToaster</code> take an <code>icon</code> option instead, with <code>iconLibrary</code> and <code>iconLabel</code> like <a href="components/alert#icons">alerts</a>.',
+      example: ToastIconExample,
+      html: iconHtml,
     },
     {
       id: 'stack',
@@ -120,7 +130,7 @@ const PAGE: DocsPageData = {
           name: 'show(options)',
           type: 'BsToastRef',
           description:
-            'Shows a toast. Options: body (string or template), title, subtitle, theme, autohide, delay, live and closeLabel. The returned ref has hide() and an afterHidden promise.',
+            'Shows a toast. Options: body (string or template), title, subtitle, icon, iconLibrary, iconLabel, theme, autohide, delay, live and closeLabel. The returned ref has hide() and an afterHidden promise.',
         },
         {
           name: 'setPlacement(placement)',
