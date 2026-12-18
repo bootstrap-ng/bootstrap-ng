@@ -494,13 +494,13 @@ test('tabs switch panes by click and arrow keys', async ({ page }) => {
 test('arrow keys move focus between toolbar buttons', async ({ page }) => {
   await page.goto('components/button-group/');
   const toolbar = example(page, 'toolbar').getByRole('toolbar');
-  await toolbar.getByRole('button', { name: '3' }).focus();
+  await toolbar.getByRole('button', { name: 'My location' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(toolbar.getByRole('button', { name: '4' })).toBeFocused();
+  await expect(toolbar.getByRole('button', { name: 'Work area' })).toBeFocused();
   await page.keyboard.press('End');
-  await expect(toolbar.getByRole('button', { name: '5' })).toBeFocused();
+  await expect(toolbar.getByRole('button', { name: 'Check boundaries' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(toolbar.getByRole('button', { name: '1' })).toBeFocused();
+  await expect(toolbar.getByRole('button', { name: 'Layers' })).toBeFocused();
 });
 
 test('radio toggle buttons select one option at a time', async ({ page }) => {

@@ -1,11 +1,32 @@
-<div bsButtonToolbar class="gap-2" aria-label="Toolbar with button groups">
-  <div bsButtonGroup aria-label="First group">
-    <button type="button" bsButton="outline" theme="secondary">1</button>
-    <button type="button" bsButton="outline" theme="secondary">2</button>
-    <button type="button" bsButton="outline" theme="secondary">3</button>
+<div bsButtonToolbar class="gap-2" aria-label="Map tools">
+  <div bsButtonGroup aria-label="Layers">
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Layers">
+      <bs-icon name="layers" />
+    </button>
   </div>
-  <div bsButtonGroup aria-label="Second group">
-    <button type="button" bsButton="outline" theme="secondary">4</button>
-    <button type="button" bsButton="outline" theme="secondary">5</button>
+  <div bsButtonGroup aria-label="View">
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Zoom in">
+      <bs-icon name="zoom-in" />
+    </button>
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Zoom out">
+      <bs-icon name="zoom-out" />
+    </button>
+    <button type="button" bsButton="outline" theme="secondary" aria-label="My location">
+      <bs-icon name="crosshair" />
+    </button>
+  </div>
+  <div bsButtonGroup aria-label="Edit">
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Work area">
+      <bs-icon name="bounding-box" />
+      <span class="d-none 2xl:d-block">Work area</span>
+    </button>
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Clear">
+      <bs-icon name="trash" />
+      <span class="d-none 2xl:d-block">Clear</span>
+    </button>
+    <button type="button" bsButton="outline" theme="secondary" aria-label="Check boundaries">
+      <bs-icon name="intersect" />
+      <span class="d-none 2xl:d-block">Check boundaries</span>
+    </button>
   </div>
 </div>
