@@ -5,6 +5,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 ## Unreleased
 
 - Chips: Escape in the text field that clears typed text or selected chips no longer also closes a surrounding dialog.
+- Dual range: a press on the track near the end, when the span from `min` to `max` isn't a whole number of steps, stops at the last step instead of setting `max`, which the thumb couldn't show.
 - Placeholder: a `width` that isn't a number, such as `width="auto"`, gives a full-width placeholder instead of the invalid class `col-NaN`.
 - Typeahead: the suggestion list stays at least as wide as the input when the input resizes while the list is open.
 

@@ -357,6 +357,19 @@ describe('BsDualRange track presses', () => {
     expect(host.value()).toEqual([3.6, 5.6]);
   });
 
+  it('keeps track presses near the end on the step grid', async () => {
+    const { fixture, end, host, press } = await setup();
+    host.max.set(11);
+    host.step.set(3);
+    host.value.set([0, 3]);
+    await fixture.whenStable();
+    // 11 is not a step from 0, so the highest value is 9, as with the native input.
+    press(1);
+    await fixture.whenStable();
+    expect(host.value()).toEqual([0, 9]);
+    expect(end.value).toBe('9');
+  });
+
   it('falls back to a step of 1 when step is not positive', async () => {
     const { fixture, host, press } = await setup();
     host.step.set(0);
