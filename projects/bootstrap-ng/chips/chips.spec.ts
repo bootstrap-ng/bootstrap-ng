@@ -164,6 +164,20 @@ describe('BsChipInput', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('leaves an Escape that clears nothing to a surrounding dialog', async () => {
+    const { input } = await setup();
+    input.focus();
+    const escape = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    input.value = 'Draft';
+    expect(escape()).toBe(true);
+    expect(input.value).toBe('');
+    expect(escape()).toBe(false);
+  });
+
   it('marks the control touched on blur and shows validation', async () => {
     const { fixture, input, component } = await setup();
     component.tags.setValidators(() => ({ tooMany: true }));
