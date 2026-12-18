@@ -11,7 +11,12 @@ export class ToastServiceExample {
   private readonly undo = viewChild.required<TemplateRef<BsToastContext>>('undo');
 
   protected save(): void {
-    this.toaster.show({ title: 'Saved', subtitle: 'just now', body: 'Your changes were saved.' });
+    this.toaster.show({
+      title: 'Saved',
+      subtitle: 'just now',
+      icon: 'check-circle-fill',
+      body: 'Your changes were saved.',
+    });
   }
 
   protected fail(): void {

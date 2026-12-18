@@ -1,5 +1,6 @@
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BsIconRegistry } from 'bootstrap-ng/icon';
 import { BsToastContext, BsToaster } from './toaster';
 
 @Component({
@@ -34,6 +35,81 @@ describe('BsToaster', () => {
     ref.hide();
     await ref.afterHidden;
     await vi.waitFor(() => expect(toasts().length).toBe(0));
+  });
+
+  describe('icon', () => {
+    beforeEach(() => {
+      TestBed.inject(BsIconRegistry).register('test', {
+        icons: {
+          warning:
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg>',
+        },
+      });
+    });
+
+    it('shows no icon by default', async () => {
+      const toaster = TestBed.inject(BsToaster);
+      toaster.show({ title: 'Saved', body: 'All good', autohide: false });
+      await vi.waitFor(() => expect(toasts().length).toBe(1));
+      expect(toasts()[0].querySelector('bs-icon')).toBeNull();
+    });
+
+    it('shows the icon before the title in the header', async () => {
+      const toaster = TestBed.inject(BsToaster);
+      toaster.show({
+        title: 'Warning',
+        body: 'Careful',
+        icon: 'warning',
+        iconLibrary: 'test',
+        autohide: false,
+      });
+      await vi.waitFor(() => expect(toasts()[0]?.querySelector('bs-icon svg')).toBeTruthy());
+      const header = toasts()[0].querySelector('.toast-header')!;
+      const icon = header.firstElementChild!;
+      expect(icon.tagName).toBe('BS-ICON');
+      expect(icon.nextElementSibling!.textContent).toBe('Warning');
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      expect(toasts()[0].querySelector('.toast-body')!.textContent.trim()).toBe('Careful');
+    });
+
+    it('gives the icon an accessible name with iconLabel', async () => {
+      const toaster = TestBed.inject(BsToaster);
+      toaster.show({
+        title: 'Warning',
+        body: 'Careful',
+        icon: 'warning',
+        iconLibrary: 'test',
+        iconLabel: 'Warning:',
+        autohide: false,
+      });
+      await vi.waitFor(() => expect(toasts().length).toBe(1));
+      const icon = toasts()[0].querySelector('bs-icon')!;
+      expect(icon.getAttribute('role')).toBe('img');
+      expect(icon.getAttribute('aria-label')).toBe('Warning:');
+      await vi.waitFor(() =>
+        expect(document.querySelector('[aria-live="polite"]')!.textContent).toMatch(
+          /^Warning: Warning\s+Careful/,
+        ),
+      );
+    });
+
+    it('shows the icon before the body of a toast without a title', async () => {
+      const host = TestBed.createComponent(Host);
+      await host.whenStable();
+      const toaster = TestBed.inject(BsToaster);
+      toaster.show({
+        body: host.componentInstance.tpl(),
+        icon: 'warning',
+        iconLibrary: 'test',
+        autohide: false,
+      });
+      await vi.waitFor(() => expect(toasts()[0]?.querySelector('bs-icon svg')).toBeTruthy());
+      const body = toasts()[0].querySelector('.toast-body')!;
+      expect(body.classList).toContain('d-flex');
+      const wrapper = body.firstElementChild!;
+      expect(wrapper.classList).toContain('toast-icon');
+      expect(wrapper.nextElementSibling!.querySelector('button')!.textContent).toBe('Undo');
+    });
   });
 
   it('removes a toast closed from its close button', async () => {

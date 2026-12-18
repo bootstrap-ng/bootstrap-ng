@@ -138,7 +138,7 @@ export class BsToast implements OnDestroy {
           return;
         }
         if (open) {
-          this.announcer.announce(this.element.innerText, this.live());
+          this.announcer.announce(this.announcement(), this.live());
           this.shown.emit();
           this.scheduleHide();
         } else {
@@ -163,6 +163,18 @@ export class BsToast implements OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.clearTimeout();
+  }
+
+  /**
+   * Text read out when the toast opens. `innerText` leaves out the names of labelled
+   * icons, such as `iconLabel`, so they are read first.
+   */
+  private announcement(): string {
+    const labels = Array.from(
+      this.element.querySelectorAll<HTMLElement>('[role="img"][aria-label]'),
+      (img) => img.getAttribute('aria-label'),
+    );
+    return [...labels, this.element.innerText].join(' ');
   }
 
   protected setInteracting(kind: 'mouse' | 'focus', interacting: boolean): void {
