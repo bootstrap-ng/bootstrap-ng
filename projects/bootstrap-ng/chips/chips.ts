@@ -364,8 +364,13 @@ export class BsChipInput extends BsValueControl<string[]> {
         }
         break;
       case 'Escape':
-        input.value = '';
-        this.clearSelection();
+        // Only an Escape that clears something is consumed, so the next one can close a
+        // surrounding dialog.
+        if (input.value || this.selected().size) {
+          event.preventDefault();
+          input.value = '';
+          this.clearSelection();
+        }
         break;
     }
   }
