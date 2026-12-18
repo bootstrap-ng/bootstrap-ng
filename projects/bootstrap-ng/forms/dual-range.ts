@@ -272,9 +272,11 @@ export class BsDualRange extends BsValueControl<BsDualRangeValue> {
     let ratio = (event.clientX - box.left - inset) / width;
     ratio = Math.min(Math.max(rtl ? 1 - ratio : ratio, 0), 1);
     const step = this.step() > 0 ? this.step() : 1;
-    const raw = this.round(
-      this.min() + Math.round((ratio * (this.max() - this.min())) / step) * step,
-    );
+    const span = this.max() - this.min();
+    // Stay on the step grid: when the span isn't a whole number of steps, the last step
+    // below `max` is the highest value the thumbs can take, as with a native range input.
+    const steps = Math.min(Math.round((ratio * span) / step), Math.floor(span / step + 1e-9));
+    const raw = this.round(this.min() + steps * step);
     const [start, end] = this.range();
     const thumb: 0 | 1 =
       Math.abs(raw - start) < Math.abs(raw - end) || (raw < start && start === end) ? 0 : 1;
