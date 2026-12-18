@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Placeholder: a `width` that isn't a number, such as `width="auto"`, gives a full-width placeholder instead of the invalid class `col-NaN`.
+
 ## 6.0.0-alpha.17 - 2026-12-14
 
 - Avatar: with server-side rendering, an image that fails to load before the page hydrates now falls back to the initials.
