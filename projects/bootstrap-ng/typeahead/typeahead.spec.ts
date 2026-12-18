@@ -185,6 +185,16 @@ describe('BsTypeahead', () => {
     expect(options()[2].querySelector('strong')!.textContent).toBe('ap');
   });
 
+  it('keeps the suggestions at least as wide as the input when it resizes', async () => {
+    await setup();
+    input.style.boxSizing = 'border-box';
+    input.style.width = '200px';
+    type('ap');
+    await vi.waitFor(() => expect(listbox()!.style.minWidth).toBe('200px'));
+    input.style.width = '320px';
+    await vi.waitFor(() => expect(listbox()!.style.minWidth).toBe('320px'));
+  });
+
   it('highlights nothing rather than the wrong letters when lowercasing changes the length', async () => {
     await setup();
     host.search.set(() => ['İzmir']);

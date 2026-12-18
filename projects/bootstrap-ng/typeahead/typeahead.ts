@@ -454,6 +454,7 @@ export class BsTypeahead<T = unknown> implements ControlValueAccessor {
       placement: this.placement(),
       offset: 2,
       fitHeight: true,
+      matchWidth: true,
     }));
   }
 

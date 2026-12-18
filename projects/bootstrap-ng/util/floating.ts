@@ -47,6 +47,8 @@ export interface FloatingOptions {
    * is taller than that space.
    */
   fitHeight?: boolean;
+  /** Makes it at least as wide as the reference, also when the reference resizes. */
+  matchWidth?: boolean;
   /**
    * Called instead of positioning when the reference is no longer rendered, such as
    * when an ancestor is hidden with `display: none` or it left the page. Without it,
@@ -105,6 +107,7 @@ export function autoPosition(
       strategy = 'absolute',
       crossAxisShift = false,
       fitHeight = false,
+      matchWidth = false,
       onReferenceHidden,
       ...rest
     } = options();
@@ -119,8 +122,20 @@ export function autoPosition(
       }),
       shift({ padding: 4, crossAxis: crossAxisShift }),
     ];
-    if (fitHeight) {
-      middleware.push(size({ padding: 4, apply: fitAvailableHeight }));
+    if (fitHeight || matchWidth) {
+      middleware.push(
+        size({
+          padding: 4,
+          apply: (state) => {
+            if (matchWidth) {
+              state.elements.floating.style.minWidth = `${state.rects.reference.width}px`;
+            }
+            if (fitHeight) {
+              fitAvailableHeight(state);
+            }
+          },
+        }),
+      );
     }
     if (arrowElement) {
       middleware.push(arrow({ element: arrowElement }));
