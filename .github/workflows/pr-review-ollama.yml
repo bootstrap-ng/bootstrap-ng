@@ -10,7 +10,7 @@ permissions:
 
 # A new push cancels the review still running for the previous one.
 concurrency:
-  group: ollama-pro-pr-review-${{ github.event.pull_request.number }}
+  group: pr-review-ollama-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
