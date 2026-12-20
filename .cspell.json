@@ -2,6 +2,7 @@
   "version": "0.2",
   "allowCompoundWords": true,
   "words": [
+    "anthropics",
     "bsalert",
     "btnradio",
     "bundlewatch",
@@ -35,6 +36,7 @@
     "nvmrc",
     "Oliff",
     "Ollama",
+    "opsur",
     "ossf",
     "packagr",
     "popperjs",
