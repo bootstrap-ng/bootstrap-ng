@@ -68,7 +68,7 @@ jobs:
                     "--rm",
                     "-e",
                     "GITHUB_PERSONAL_ACCESS_TOKEN",
-                    "ghcr.io/github/github-mcp-server:v2.3.0"
+                    "ghcr.io/github/github-mcp-server:v2.4.1"
                   ],
                   "includeTools": [
                     "add_comment_to_pending_review",

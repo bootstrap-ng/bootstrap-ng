@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   BsCalendar,
   provideBsCalendarConfig,
@@ -74,8 +74,8 @@ describe('calendar date helpers (property-based)', () => {
     return Math.ceil(((utc.getTime() - yearStart) / DAY + 1) / 7);
   };
 
-  it('round-trips dates through toIsoDate and parseIsoDate', () => {
-    fc.assert(
+  it('round-trips dates through toIsoDate and parseIsoDate', async () => {
+    await fc.assert(
       fc.property(localDate, (date) => {
         const iso = toIsoDate(date.getFullYear(), date.getMonth(), date.getDate());
         expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -84,7 +84,7 @@ describe('calendar date helpers (property-based)', () => {
     );
   });
 
-  it('parses any string to null or the date it spells', () => {
+  it('parses any string to null or the date it spells', async () => {
     // Years from 1000: `new Date()` reads years 0 to 99 as 1900 to 1999.
     const isoLike = fc
       .tuple(
@@ -93,7 +93,7 @@ describe('calendar date helpers (property-based)', () => {
         fc.integer({ min: 0, max: 99 }),
       )
       .map(([y, m, d]) => [y, m, d].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('-'));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), isoLike), (value) => {
         const date = parseIsoDate(value);
         const iso = date && toIsoDate(date.getFullYear(), date.getMonth(), date.getDate());
@@ -102,17 +102,17 @@ describe('calendar date helpers (property-based)', () => {
     );
   });
 
-  it('matches ISO 8601 week numbers for weeks starting on Monday', () => {
-    fc.assert(
+  it('matches ISO 8601 week numbers for weeks starting on Monday', async () => {
+    await fc.assert(
       fc.property(localDate, (date) => {
         expect(weekNumber(startOfWeek(date, 1))).toBe(isoWeek(date));
       }),
     );
   });
 
-  it('numbers consecutive weeks one apart, restarting at week 1', () => {
+  it('numbers consecutive weeks one apart, restarting at week 1', async () => {
     const numbering = fc.constantFrom<BsWeekNumbering>('iso', 'simple');
-    fc.assert(
+    await fc.assert(
       fc.property(localDate, firstWeekday, numbering, (date, weekday, mode) => {
         const start = startOfWeek(date, weekday);
         const week = weekNumber(start, weekday, mode);
@@ -124,8 +124,8 @@ describe('calendar date helpers (property-based)', () => {
     );
   });
 
-  it('makes the week holding 1 January week 1 with simple numbering', () => {
-    fc.assert(
+  it('makes the week holding 1 January week 1 with simple numbering', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1000, max: 9999 }), firstWeekday, (year, weekday) => {
         expect(weekNumber(startOfWeek(new Date(year, 0, 1), weekday), weekday, 'simple')).toBe(1);
       }),
