@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { BsLiveAnnouncer } from 'bootstrap-ng/util';
 import {
   BsFileDropzone,
@@ -30,24 +30,24 @@ describe('formatFileSize', () => {
     expect(formatFileSize(999)).toBe('999 bytes');
   });
 
-  it('never shows 1,000 or more of a unit below terabytes', () => {
-    fc.assert(
+  it('never shows 1,000 or more of a unit below terabytes', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 999e12 }), (bytes) => {
         expect(formatFileSize(bytes)).not.toMatch(/^1,\d{3}(\.\d)? (bytes|kB|MB|GB)$/);
       }),
     );
   });
 
-  it('formats any size in one of its units', () => {
-    fc.assert(
+  it('formats any size in one of its units', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER }), (bytes) => {
         expect(formatFileSize(bytes)).toMatch(/^[\d,]+(\.\d)? (bytes?|kB|MB|GB|TB)$/);
       }),
     );
   });
 
-  it('formats sizes under 1 kB as whole bytes', () => {
-    fc.assert(
+  it('formats sizes under 1 kB as whole bytes', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 999 }), (bytes) => {
         expect(formatFileSize(bytes)).toBe(`${String(bytes)} ${bytes === 1 ? 'byte' : 'bytes'}`);
       }),
