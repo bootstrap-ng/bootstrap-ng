@@ -63,6 +63,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run format:check
       - run: npm run lint
@@ -97,6 +98,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run build:lib
       # Angular 21.2's build tools need TypeScript < 6.0 and Vitest 4.

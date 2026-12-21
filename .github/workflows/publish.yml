@@ -30,6 +30,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false # no cache in release builds, to rule out cache poisoning
       - run: npm ci --no-audit --no-fund
+      - run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
       - run: npx playwright install --with-deps chromium
       - run: npm run lint
       - run: npm test
