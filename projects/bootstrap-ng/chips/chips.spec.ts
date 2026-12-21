@@ -137,6 +137,18 @@ describe('BsChipInput', () => {
     expect(announce.mock.calls.map(([message]) => message)).toEqual(['Added x, y, z']);
   });
 
+  it('adds a chip for each pasted line', async () => {
+    const { fixture, input, component } = await setup();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'x\r\ny\nz\n');
+    const event = new ClipboardEvent('paste', { clipboardData, cancelable: true });
+    input.dispatchEvent(event);
+    await fixture.whenStable();
+    expect(event.defaultPrevented).toBe(true);
+    expect(component.tags.value).toEqual(['One', 'Two', 'x', 'y', 'z']);
+    expect(input.value).toBe('');
+  });
+
   it('keeps rejected text in the input', async () => {
     const { input, type, component } = await setup();
     await type('One, Three,');

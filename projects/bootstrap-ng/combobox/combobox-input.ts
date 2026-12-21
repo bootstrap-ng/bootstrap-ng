@@ -115,6 +115,7 @@ interface Chip {
       [attr.aria-controls]="menu()?.listboxId() ?? null"
       [attr.aria-activedescendant]="isOpen() ? (menu()?.active()?.id ?? null) : null"
       (input)="onInput()"
+      (paste)="onPaste($event)"
       (keydown)="onInputKeydown($event)"
       (focus)="clearChipSelection()"
       (click)="show()" />
@@ -438,6 +439,25 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
     }
     this.menu()?.active.set(null);
     this.show();
+  }
+
+  /** A text field drops line breaks, so pasted lines become values split by the separator. */
+  protected onPaste(event: ClipboardEvent): void {
+    const separator = this.separator();
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (!separator || !/[\r\n]/.test(text)) {
+      return;
+    }
+    event.preventDefault();
+    const input = this.inputElement().nativeElement;
+    const start = input.selectionStart ?? input.value.length;
+    input.setRangeText(
+      text.replace(/\r\n|[\r\n]/g, separator),
+      start,
+      input.selectionEnd ?? start,
+      'end',
+    );
+    this.onInput();
   }
 
   protected onInputKeydown(event: KeyboardEvent): void {
