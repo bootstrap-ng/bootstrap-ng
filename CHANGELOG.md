@@ -4,6 +4,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 ## Unreleased
 
+- Chips and combobox: pasted lines, such as a column copied from a spreadsheet, become one value each when a `separator` is set, instead of being joined into one value.
 - Chips and combobox: pasting or typing several values split by the separator announces all of them to screen readers, not only the last one.
 - Chips: Escape in the text field that clears typed text or selected chips no longer also closes a surrounding dialog.
 - Dual range: a press on the track near the end, when the span from `min` to `max` isn't a whole number of steps, stops at the last step instead of setting `max`, which the thumb couldn't show.

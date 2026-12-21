@@ -320,8 +320,9 @@ export class BsChipInput extends BsValueControl<string[]> {
   }
 
   protected onPaste(event: ClipboardEvent): void {
-    const text = event.clipboardData?.getData('text') ?? '';
     const separator = this.separator();
+    // A text field drops line breaks, which would join lines such as a copied column.
+    const text = splitLines(event.clipboardData?.getData('text') ?? '', separator);
     // A full input is read-only, so the browser ignores the paste.
     if (separator && text.includes(separator) && !this.full()) {
       event.preventDefault();
@@ -503,6 +504,11 @@ export class BsChipInput extends BsValueControl<string[]> {
   private focusChip(index: number): void {
     this.chips()[index]?.nativeElement.focus();
   }
+}
+
+/** Replaces the line breaks of pasted text with the separator, when there is one. */
+function splitLines(text: string, separator: string | null): string {
+  return separator ? text.replace(/\r\n|[\r\n]/g, separator) : text;
 }
 
 /** Ctrl+A or Cmd+A, also with Caps Lock on. */

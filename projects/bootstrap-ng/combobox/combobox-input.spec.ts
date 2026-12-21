@@ -589,6 +589,32 @@ describe('BsComboboxInput', () => {
       expect(announce.mock.calls.map(([message]) => message)).toEqual(['Added design, French']);
     });
 
+    it('splits pasted lines like the separator', async () => {
+      const { fixture, input, host } = await setup({
+        multiple: true,
+        allowCustom: true,
+        separator: ',',
+      });
+      input.focus();
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'design\r\nfrench\nmus');
+      const event = new ClipboardEvent('paste', { clipboardData, cancelable: true });
+      input.dispatchEvent(event);
+      await fixture.whenStable();
+      expect(event.defaultPrevented).toBe(true);
+      expect(host.language.value).toEqual(['design', 'fr']);
+      expect(input.value).toBe('mus');
+    });
+
+    it('lets the browser paste a single line', async () => {
+      const { input } = await setup({ multiple: true, allowCustom: true, separator: ',' });
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'design');
+      const event = new ClipboardEvent('paste', { clipboardData, cancelable: true });
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
     it('keeps text the separator splits off when it matches no option', async () => {
       const { input, type, host } = await setup({ multiple: true, separator: ',' });
       await type('french, ,rust,ja');
