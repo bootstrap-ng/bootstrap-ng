@@ -89,7 +89,7 @@ describe('BsChipInput', () => {
     expect(component.tags.value).toEqual(['One', 'Two', 'Three', 'Four', 'Five']);
     expect(chips()).toHaveLength(5);
     await vi.waitFor(() =>
-      expect(document.querySelector('[aria-live="polite"]')!.textContent).toBe('Added Five'),
+      expect(document.querySelector('[aria-live="polite"]')!.textContent).toBe('Added Four, Five'),
     );
     await type('One', 'Enter');
     expect(component.tags.value).toHaveLength(5);
@@ -124,6 +124,17 @@ describe('BsChipInput', () => {
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
     await fixture.whenStable();
     expect(component.tags.value).toEqual(['One', 'Two', 'ax', 'yb']);
+  });
+
+  it('announces every chip added from one paste together', async () => {
+    const { fixture, input, component } = await setup();
+    const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'x,One,y,z');
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+    await fixture.whenStable();
+    expect(component.tags.value).toEqual(['One', 'Two', 'x', 'y', 'z']);
+    expect(announce.mock.calls.map(([message]) => message)).toEqual(['Added x, y, z']);
   });
 
   it('keeps rejected text in the input', async () => {

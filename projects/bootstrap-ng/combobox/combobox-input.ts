@@ -136,6 +136,8 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
   private readonly config = inject(BS_COMBOBOX_CONFIG);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly announcer = inject(BsLiveAnnouncer);
+  /** Values added from one text, such as a paste, to announce together. */
+  private batch: string[] | null = null;
 
   /** The selected value, or an array of values with `multiple`. Supports `[(value)]`. */
   readonly value = model<unknown>(null);
@@ -341,7 +343,11 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       return true;
     }
     this.updateValue([...this.values(), value]);
-    this.announce(this.addedText()([this.labelFor(value)]));
+    if (this.batch) {
+      this.batch.push(this.labelFor(value));
+    } else {
+      this.announce(this.addedText()([this.labelFor(value)]));
+    }
     return true;
   }
 
@@ -413,7 +419,14 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
       const parts = text.split(separator);
       // Text after the last separator is still being typed.
       const rest = parts.pop() ?? '';
+      // Announce the values together: a newer message replaces one that is still pending.
+      const added: string[] = [];
+      this.batch = added;
       const rejected = parts.filter((part) => part.trim() && !this.commitText(part));
+      this.batch = null;
+      if (added.length) {
+        this.announce(this.addedText()(added));
+      }
       this.query.set([...rejected, rest].join(separator));
       this.inputElement().nativeElement.value = this.query() ?? '';
     } else {
