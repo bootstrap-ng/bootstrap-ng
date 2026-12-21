@@ -243,6 +243,39 @@ describe('BsIconRegistry', () => {
     expect(() => registry.parse('nothing')).toThrow('is not an SVG');
   });
 
+  it('gives the ids of each copy a suffix of its own and updates their references', () => {
+    const registry = TestBed.inject(BsIconRegistry);
+    const markup =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+      '<style>.b{fill:url(#a)}#p,#pp{stroke:#fff}</style>' +
+      '<title id="t">Logo</title><g aria-labelledby="t outside"/>' +
+      '<defs><linearGradient id="a"/><path id="p" d="M0 0"/><clipPath id="c"/></defs>' +
+      '<use href="#p"/><use xlink:href="#p"/>' +
+      '<rect class="b" fill="url(#a)" clip-path="url( \'#c\' )" mask="url(#other)"/>' +
+      '<a href="#elsewhere"><path d="M0 0"/></a></svg>';
+    const first = registry.parse(markup);
+    const second = registry.parse(markup);
+    const gradient = (svg: SVGSVGElement) => svg.querySelector('linearGradient')!.id;
+    expect(gradient(first)).toMatch(/^a-bs-icon-\d+$/);
+    expect(gradient(second)).toMatch(/^a-bs-icon-\d+$/);
+    expect(gradient(first)).not.toBe(gradient(second));
+
+    const suffix = gradient(first).slice(1);
+    const [use, xlinkUse] = Array.from(first.querySelectorAll('use'));
+    expect(use.getAttribute('href')).toBe(`#p${suffix}`);
+    expect(xlinkUse.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).toBe(`#p${suffix}`);
+    const rect = first.querySelector('rect')!;
+    expect(rect.getAttribute('fill')).toBe(`url(#a${suffix})`);
+    expect(rect.getAttribute('clip-path')).toBe(`url('#c${suffix}')`);
+    // References to ids the icon doesn't have are left alone.
+    expect(rect.getAttribute('mask')).toBe('url(#other)');
+    expect(first.querySelector('a')!.getAttribute('href')).toBe('#elsewhere');
+    expect(first.querySelector('style')!.textContent).toBe(
+      `.b{fill:url(#a${suffix})}#p${suffix},#pp{stroke:#fff}`,
+    );
+    expect(first.querySelector('g')!.getAttribute('aria-labelledby')).toBe(`t${suffix} outside`);
+  });
+
   it('strips obfuscated javascript: links and SVG animation that sets href', () => {
     const registry = TestBed.inject(BsIconRegistry);
     const tab = registry.parse(

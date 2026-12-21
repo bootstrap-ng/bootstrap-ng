@@ -178,7 +178,7 @@ export class BsIconRegistry {
       // Forget failures, so a later icon can try again.
       svg.catch(() => this.cache.delete(url));
     }
-    return (await svg).cloneNode(true) as SVGSVGElement;
+    return scopeIds((await svg).cloneNode(true) as SVGSVGElement);
   }
 
   /**
@@ -197,8 +197,66 @@ export class BsIconRegistry {
       svg = clean(element, 'Inline icon');
       this.parsed.set(markup, svg);
     }
-    return svg.cloneNode(true) as SVGSVGElement;
+    return scopeIds(svg.cloneNode(true) as SVGSVGElement);
   }
+}
+
+let scopeCount = 0;
+
+/** Attributes that hold a list of ids. */
+const ID_LIST_ATTRIBUTES = new Set([
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+]);
+
+/**
+ * Gives the ids in a copy of an SVG, such as of a gradient or a clip path, a suffix of
+ * their own, and points the references at them. Ids are global in an HTML page: a
+ * reference such as `url(#a)` finds the first element with that id, which may belong to
+ * another icon, as minified icons often share ids, or sit in a hidden copy that doesn't
+ * paint.
+ */
+function scopeIds(svg: SVGSVGElement): SVGSVGElement {
+  const elements = Array.from(svg.querySelectorAll('[id]'));
+  if (!elements.length) {
+    return svg;
+  }
+  const suffix = `-bs-icon-${String(++scopeCount)}`;
+  const ids = new Set(elements.map((element) => element.id));
+  for (const element of elements) {
+    element.id += suffix;
+  }
+  const scope = (value: string) =>
+    value.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (match, quote: string, id: string) =>
+      ids.has(id) ? `url(${quote}#${id}${suffix}${quote})` : match,
+    );
+  for (const element of [svg, ...Array.from(svg.querySelectorAll('*'))]) {
+    for (const attribute of Array.from(element.attributes)) {
+      const { name, value } = attribute;
+      if (/(?:^|:)href$/i.test(name) && value.startsWith('#') && ids.has(value.slice(1))) {
+        attribute.value = value + suffix;
+      } else if (ID_LIST_ATTRIBUTES.has(name)) {
+        // Such as aria-labelledby pointing at the icon's own <title>.
+        attribute.value = value.replace(/\S+/g, (id) => (ids.has(id) ? id + suffix : id));
+      } else if (value.includes('url(')) {
+        attribute.value = scope(value);
+      }
+    }
+    if (element.localName === 'style') {
+      // `url(#id)` references and `#id` selectors.
+      element.textContent = scope(element.textContent).replace(
+        /#(-?[_a-zA-Z][\w-]*)(?![\w-])/g,
+        (match, id: string) => (ids.has(id) ? `#${id}${suffix}` : match),
+      );
+    }
+  }
+  return svg;
 }
 
 async function fetchSvg(url: string): Promise<SVGSVGElement> {
