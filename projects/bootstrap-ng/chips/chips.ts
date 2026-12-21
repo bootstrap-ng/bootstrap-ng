@@ -244,6 +244,8 @@ export class BsChipInput extends BsValueControl<string[]> {
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
   private readonly chips = viewChildren<ElementRef<HTMLElement>>('chip');
   private anchor: number | null = null;
+  /** Chips added from one text, such as a paste, to announce together. */
+  private batch: string[] | null = null;
 
   /** Adds a chip. Returns false when the value is empty, a duplicate or over the limit. */
   add(raw: string): boolean {
@@ -258,7 +260,11 @@ export class BsChipInput extends BsValueControl<string[]> {
       return false;
     }
     this.updateValue([...value, chip]);
-    this.announce(this.addedText()([chip]));
+    if (this.batch) {
+      this.batch.push(chip);
+    } else {
+      this.announce(this.addedText()([chip]));
+    }
     return true;
   }
 
@@ -462,8 +468,15 @@ export class BsChipInput extends BsValueControl<string[]> {
   private addText(text: string): void {
     const separator = this.separator();
     const parts = separator ? text.split(separator) : [text];
+    // Announce the chips together: a newer message replaces one that is still pending.
+    const added: string[] = [];
+    this.batch = added;
     // Keep the parts that weren't added, such as duplicates, so they can be edited.
     const rejected = parts.filter((part) => !this.add(part) && part.trim());
+    this.batch = null;
+    if (added.length) {
+      this.announce(this.addedText()(added));
+    }
     this.input().nativeElement.value = rejected.map((part) => part.trim()).join(separator ?? '');
   }
 

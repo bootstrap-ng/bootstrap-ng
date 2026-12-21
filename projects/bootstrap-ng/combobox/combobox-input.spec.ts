@@ -581,6 +581,14 @@ describe('BsComboboxInput', () => {
       expect(instance(fixture).isSelected('en')).toBe(false);
     });
 
+    it('announces every value the separator adds together', async () => {
+      const { type, host } = await setup({ multiple: true, allowCustom: true, separator: ',' });
+      const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');
+      await type('design, french, music');
+      expect(host.language.value).toEqual(['design', 'fr']);
+      expect(announce.mock.calls.map(([message]) => message)).toEqual(['Added design, French']);
+    });
+
     it('keeps text the separator splits off when it matches no option', async () => {
       const { input, type, host } = await setup({ multiple: true, separator: ',' });
       await type('french, ,rust,ja');
