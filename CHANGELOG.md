@@ -2,7 +2,7 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.18 - 2026-12-22
 
 - Chips and combobox: pasted lines, such as a column copied from a spreadsheet, become one value each when a `separator` is set, instead of being joined into one value.
 - Chips and combobox: pasting or typing several values split by the separator announces all of them to screen readers, not only the last one.
