@@ -330,6 +330,54 @@ describe('BsCombobox keyboard and options', () => {
     expect((await key(search, 'Enter')).defaultPrevented).toBe(false);
   });
 
+  it('clears the search field on Escape, then closes the menu', async () => {
+    const { fixture, host, root, toggle, menu, options, key } = await setup();
+    host.search.set(true);
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    const search = root.querySelector<HTMLInputElement>('[bsComboboxSearch]')!;
+    expect(search.type).toBe('search');
+    search.value = 'cher';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(options()[1].classList).toContain('d-none');
+
+    const onInput = vi.fn();
+    search.addEventListener('input', onInput);
+    expect((await key(search, 'Escape')).defaultPrevented).toBe(true);
+    expect(search.value).toBe('');
+    expect(onInput).toHaveBeenCalledOnce();
+    expect(options()[1].classList).not.toContain('d-none');
+    expect(menu.classList).toContain('show');
+    expect(document.activeElement).toBe(search);
+
+    expect((await key(search, 'Escape')).defaultPrevented).toBe(true);
+    expect(menu.classList).not.toContain('show');
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('leaves Escape in the search field to an input method while composing', async () => {
+    const { fixture, host, root, toggle, menu } = await setup();
+    host.search.set(true);
+    await fixture.whenStable();
+    toggle.click();
+    await fixture.whenStable();
+    const search = root.querySelector<HTMLInputElement>('[bsComboboxSearch]')!;
+    search.value = 'に';
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    });
+    search.dispatchEvent(event);
+    await fixture.whenStable();
+    expect(event.defaultPrevented).toBe(false);
+    expect(search.value).toBe('に');
+    expect(menu.classList).toContain('show');
+  });
+
   it('toggles values in multiple mode and keeps the menu open', async () => {
     const { fixture, host, toggle, menu, options, text } = await setup();
     host.multiple.set(true);
