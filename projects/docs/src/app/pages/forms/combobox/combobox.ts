@@ -79,7 +79,7 @@ const PAGE: DocsPageData = {
       id: 'search-menu-items',
       title: 'Search menu items',
       description:
-        'Put a <code>bsComboboxSearch</code> input in a <code>.combobox-search</code> at the top of the menu to filter options by their text, ignoring case and accents. It gets focus when the menu opens, and <kbd>↓</kbd> moves to the options. Add a <code>bsComboboxNoResults</code> message for when nothing matches.',
+        'Put a <code>bsComboboxSearch</code> input in a <code>.combobox-search</code> at the top of the menu to filter options by their text, ignoring case and accents. It gets focus when the menu opens, and <kbd>↓</kbd> moves to the options. <kbd>Escape</kbd> clears the typed text, and pressing it again closes the menu. Add a <code>bsComboboxNoResults</code> message for when nothing matches.',
       example: ComboboxSearchExample,
       html: searchHtml,
       ts: searchTs,

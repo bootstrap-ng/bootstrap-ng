@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Combobox: `bsComboboxSearch` inputs get `type="search"` automatically, and Escape clears the typed text before a second Escape closes the menu.
+
 ## 6.0.0-alpha.18 - 2026-12-22
 
 - Chips and combobox: pasted lines, such as a column copied from a spreadsheet, become one value each when a `separator` is set, instead of being joined into one value.

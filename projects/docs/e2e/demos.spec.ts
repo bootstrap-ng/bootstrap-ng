@@ -189,6 +189,24 @@ test('a typeahead adds each pick to a list and clears the input', async ({ page 
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
+test('Escape clears the search in a combobox menu, then closes it', async ({ page }) => {
+  await page.goto('forms/combobox/');
+  const demo = example(page, 'search-menu-items');
+  const toggle = demo.getByRole('combobox', { name: 'Country' });
+  await toggle.click();
+  const search = demo.getByRole('searchbox', { name: 'Search countries' });
+  await search.fill('jap');
+  const options = demo.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveText(['Japan']);
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(options).toHaveCount(10);
+  await search.press('Escape');
+  await expect(search).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
 test('an editable combobox filters as you type and selects with Enter', async ({ page }) => {
   await page.goto('forms/combobox/');
   const demo = example(page, 'editable');

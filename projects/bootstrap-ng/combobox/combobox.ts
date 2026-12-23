@@ -212,11 +212,13 @@ export class BsComboboxOption {
 
 /**
  * Search field inside a `bsComboboxMenu`. Filters the options by their text, ignoring
- * case and accents. Wrap it in a `.combobox-search`.
+ * case and accents. Escape clears typed text, and closes the menu when there is none.
+ * Wrap it in a `.combobox-search`.
  */
 @Directive({
   selector: 'input[bsComboboxSearch]',
   host: {
+    type: 'search',
     class: 'form-control combobox-search-input',
     autocomplete: 'off',
     '(input)': 'menu.query.set(normalizeValue())',
@@ -246,12 +248,24 @@ export class BsComboboxSearch {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) {
+      // The keys belong to the input method; keep its Escape from closing the menu.
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.element
         .closest('.menu')
         ?.querySelector<HTMLElement>('.menu-item:not(.d-none):not(:disabled)')
         ?.focus();
+    } else if (event.key === 'Escape' && this.element.value) {
+      event.preventDefault();
+      // Keep the menu open; the next Escape closes it.
+      event.stopPropagation();
+      this.element.value = '';
+      // Updates the filter, and tells the app's own `(input)` listeners.
+      this.element.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
 }
