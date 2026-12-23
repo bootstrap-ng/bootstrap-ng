@@ -10,7 +10,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { BsButton, BsCloseButton, BsDialog, BsDialogClose } from 'bootstrap-ng';
+import {
+  BsButton,
+  BsCloseButton,
+  BsDialog,
+  BsDialogClose,
+  BsFormAdorn,
+  BsFormAdornIcon,
+  BsFormControl,
+} from 'bootstrap-ng';
 import {
   clearRecentVisits,
   readRecentVisits,
@@ -48,7 +56,15 @@ const MAX_RESULTS = 8;
  */
 @Component({
   selector: 'docs-search',
-  imports: [BsButton, BsCloseButton, BsDialog, BsDialogClose],
+  imports: [
+    BsButton,
+    BsCloseButton,
+    BsDialog,
+    BsDialogClose,
+    BsFormAdorn,
+    BsFormAdornIcon,
+    BsFormControl,
+  ],
   host: {
     '(document:keydown)': 'onDocumentKeydown($event)',
   },
@@ -84,15 +100,24 @@ const MAX_RESULTS = 8;
         <button bsCloseButton bsDialogClose></button>
       </div>
       <div class="dialog-body">
-        <input
-          #input
-          type="search"
-          class="form-control"
-          placeholder="Search components and guides"
-          aria-label="Search"
-          aria-describedby="docs-search-status"
-          [value]="query()"
-          (input)="search(input.value)" />
+        <label bsFormAdorn>
+          <span bsFormAdornIcon>
+            <svg viewBox="0 0 16 16">
+              <path
+                fill="currentColor"
+                d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398l3.85 3.85a1 1 0 0 0 1.415-1.415l-3.85-3.85zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+            </svg>
+          </span>
+          <input
+            #input
+            type="search"
+            bsFormControl="ghost"
+            placeholder="Search components and guides"
+            aria-label="Search"
+            aria-describedby="docs-search-status"
+            [value]="query()"
+            (input)="search(input.value)" />
+        </label>
         <p
           id="docs-search-status"
           class="mt-3 mb-0 fs-sm fg-2"
