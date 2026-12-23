@@ -78,6 +78,8 @@ export abstract class BsDialogBase implements OnDestroy {
 
   private openedAsModal = false;
   private hiding = false;
+  /** Whether the `close` event of our own `close()` call is still to come. */
+  private closeEventPending = false;
   /** Bumped on every show and hide, so a stale transition knows it was superseded. */
   private run = 0;
   private pointerDownTarget: EventTarget | null = null;
@@ -188,7 +190,10 @@ export abstract class BsDialogBase implements OnDestroy {
   }
 
   private closeAndCleanup(): void {
-    this.element.close();
+    if (this.element.open) {
+      this.closeEventPending = true;
+      this.element.close();
+    }
     // The dialog may leave the page before its `close` event, which toasts listen for.
     releaseModalGuests(this.element);
     this.openedAsModal = false;
@@ -283,6 +288,11 @@ export abstract class BsDialogBase implements OnDestroy {
   }
 
   protected onNativeClose(): void {
+    // The browser sends `close` in a later task, when the element may be about to reopen.
+    if (this.closeEventPending) {
+      this.closeEventPending = false;
+      return;
+    }
     // Closed outside the directive, for example by `<form method="dialog">`.
     if (!this.hiding && this.isOpen() && !this.element.open) {
       this.closeAndCleanup();
