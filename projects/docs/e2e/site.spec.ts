@@ -34,6 +34,47 @@ test.describe('search', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   });
+
+  test('lists recently visited results while the field is empty', async ({ page }) => {
+    await page.goto('components/accordion/');
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Search the docs' });
+    const input = dialog.getByRole('searchbox', { name: 'Search' });
+    const recent = dialog.getByRole('list', { name: 'Recently visited' });
+    await expect(input).toBeFocused();
+    await expect(recent).toBeHidden();
+
+    for (const name of ['Tooltip', 'Badge']) {
+      await input.fill(name);
+      await dialog
+        .getByRole('link', { name: new RegExp(`^${name}`) })
+        .first()
+        .click();
+      await expect(dialog).toBeHidden();
+      await expect(page.locator('h1')).toHaveText(name);
+      await page.keyboard.press('Control+k');
+      await expect(input).toHaveValue('');
+    }
+
+    // Newest first, and kept after a reload.
+    await page.reload();
+    await page.waitForFunction(() => !document.querySelector('[ngh]'));
+    await page.keyboard.press('Control+k');
+    await expect(recent.getByRole('link')).toHaveText([/Badge/, /Tooltip/]);
+    await expectNoAxeViolations(page, ['dialog[open]']);
+
+    await input.fill('tooltip');
+    await expect(recent).toBeHidden();
+    await input.fill('');
+    await recent.getByRole('link', { name: /Tooltip/ }).click();
+    await expect(page.locator('h1')).toHaveText('Tooltip');
+
+    await page.keyboard.press('Control+k');
+    await expect(recent.getByRole('link')).toHaveText([/Tooltip/, /Badge/]);
+    await dialog.getByRole('button', { name: 'Clear recently visited' }).click();
+    await expect(recent).toBeHidden();
+    await expect(input).toBeFocused();
+  });
 });
 
 test.describe('table of contents', () => {
