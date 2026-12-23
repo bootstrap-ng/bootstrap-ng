@@ -252,9 +252,17 @@ export class BsComboboxSearch {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) {
+    // Safari ends the composition before the keydown that cancels it, and marks that key with 229.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else tells it apart.
+    if (event.isComposing || event.keyCode === 229) {
       // The keys belong to the input method; keep its Escape from closing the menu.
-      event.stopPropagation();
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        if (!event.isComposing) {
+          // Keep Safari from clearing the search field itself.
+          event.preventDefault();
+        }
+      }
       return;
     }
     if (event.key === 'ArrowDown') {

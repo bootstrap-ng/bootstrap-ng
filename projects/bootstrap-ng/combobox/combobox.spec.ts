@@ -368,7 +368,11 @@ describe('BsCombobox keyboard and options', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it('leaves Escape in the search field to an input method while composing', async () => {
+  it.each([
+    ['while composing', { isComposing: true }, false],
+    // Safari ends the composition before the Escape keydown, whose default could clear the field.
+    ['that ended a composition in Safari', { keyCode: 229 }, true],
+  ])('leaves Escape in the search field %s to the input method', async (_, init, prevented) => {
     const { fixture, host, root, toggle, menu } = await setup();
     host.search.set(true);
     await fixture.whenStable();
@@ -376,17 +380,28 @@ describe('BsCombobox keyboard and options', () => {
     await fixture.whenStable();
     const search = root.querySelector<HTMLInputElement>('[bsComboboxSearch]')!;
     search.value = 'に';
-    const event = new KeyboardEvent('keydown', {
-      key: 'Escape',
-      bubbles: true,
-      cancelable: true,
-      isComposing: true,
-    });
-    search.dispatchEvent(event);
+    const onKeydown = vi.fn();
+    root.addEventListener('keydown', onKeydown);
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      search.dispatchEvent(event);
+      return event;
+    };
+    expect(press('Escape').defaultPrevented).toBe(prevented);
     await fixture.whenStable();
-    expect(event.defaultPrevented).toBe(false);
     expect(search.value).toBe('に');
     expect(menu.classList).toContain('show');
+    expect(onKeydown).not.toHaveBeenCalled();
+
+    // Other keys still reach the app, and don't move focus out of the field.
+    expect(press('ArrowDown').defaultPrevented).toBe(false);
+    expect(onKeydown).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(search);
   });
 
   it('toggles values in multiple mode and keeps the menu open', async () => {
