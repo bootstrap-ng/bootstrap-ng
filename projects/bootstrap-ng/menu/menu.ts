@@ -173,6 +173,9 @@ export class BsMenu implements OnDestroy {
   /** Emits after the menu is hidden and its transition has finished. */
   readonly hidden = output();
 
+  /** @internal Keeps the menu at least as wide as its toggle. Set by `bsComboboxMenu`. */
+  matchWidth = false;
+
   private toggleElement: HTMLElement | null = null;
   private stopPositioning: (() => void) | undefined;
   private pendingFocus: FocusTarget | null = null;
@@ -413,6 +416,7 @@ export class BsMenu implements OnDestroy {
         strategy: this.strategy(),
         // A scrolling menu would clip its submenus, so menus with submenus keep their height.
         fitHeight: !this.element.querySelector('.submenu'),
+        matchWidth: this.matchWidth,
         // A moved menu would stay on screen when its toggle is hidden.
         onReferenceHidden: () => {
           if (this.placeholder) {

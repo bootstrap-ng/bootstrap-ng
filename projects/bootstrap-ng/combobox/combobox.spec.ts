@@ -87,6 +87,17 @@ describe('BsCombobox', () => {
     expect(options[2].disabled).toBe(true);
   });
 
+  it('keeps the menu at least as wide as the button when it resizes', async () => {
+    const { fixture, toggle, menu } = await setup();
+    toggle.style.boxSizing = 'border-box';
+    toggle.style.width = '400px';
+    toggle.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(menu.style.minWidth).toBe('400px'));
+    toggle.style.width = '320px';
+    await vi.waitFor(() => expect(menu.style.minWidth).toBe('320px'));
+  });
+
   it('selects an option and closes', async () => {
     const { fixture, toggle, menu, options, host } = await setup();
     toggle.click();

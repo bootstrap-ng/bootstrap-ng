@@ -104,6 +104,15 @@ describe('BsComboboxInput', () => {
     return { fixture, host, root, field, input, menu, options, type, press, chips };
   }
 
+  it('keeps the menu at least as wide as the field, not only its text input', async () => {
+    const { fixture, field, input, menu } = await setup({ multiple: true });
+    field.style.width = '400px';
+    input.style.width = '100px';
+    input.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(menu.style.minWidth).toBe('400px'));
+  });
+
   it('renders Bootstrap’s editable combobox markup', async () => {
     const { field, input, menu, root } = await setup();
     expect(field.classList).toContain('combobox');

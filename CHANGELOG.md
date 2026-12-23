@@ -5,6 +5,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 ## Unreleased
 
 - Combobox: `bsComboboxSearch` inputs get `type="search"` automatically, and Escape clears the typed text before a second Escape closes the menu.
+- Combobox: the menu is at least as wide as its button or field, also when that resizes while the menu is open.
 
 ## 6.0.0-alpha.18 - 2026-12-22
 

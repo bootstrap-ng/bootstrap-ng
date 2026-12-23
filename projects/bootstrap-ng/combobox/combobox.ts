@@ -75,6 +75,10 @@ export class BsComboboxMenu {
     return options.length > 0 && options.every((option) => option.filteredOut());
   });
 
+  constructor() {
+    this.menu.matchWidth = true;
+  }
+
   /** @internal */
   register(option: BsComboboxOption): () => void {
     untracked(() => this.options.update((options) => [...options, option]));
