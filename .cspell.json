@@ -62,6 +62,7 @@
   ],
   "language": "en,en-US",
   "ignorePaths": [
+    "**/*.ts",
     ".cspell.json",
     "i18n-rtl.*",
     "**/node_modules/**"
