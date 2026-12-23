@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { userEvent } from 'vitest/browser';
 import { BsToaster } from 'bootstrap-ng/toast';
 import { BsDialog, BsDialogClose } from './dialog';
@@ -72,6 +73,26 @@ describe('BsDialog', () => {
     expect(dialog.open).toBe(true);
     expect(dialog.matches(':modal')).toBe(true);
     expect(document.documentElement.classList).toContain('dialog-open');
+  });
+
+  it('stays open when it is reopened before the browser sends its close event', async () => {
+    const { fixture, host, dialog } = await setup();
+    const directive = fixture.debugElement.query(By.directive(BsDialog)).injector.get(BsDialog);
+    directive.show();
+    await fixture.whenStable();
+    // Capturing listeners run before the dialog's own, so it reopens just in time.
+    const reopened = new Promise<void>((resolve) => {
+      const reopen = () => {
+        directive.show();
+        resolve();
+      };
+      document.addEventListener('close', reopen, { capture: true, once: true });
+    });
+    directive.hide();
+    await reopened;
+    await fixture.whenStable();
+    expect(host.open()).toBe(true);
+    expect(dialog.open).toBe(true);
   });
 
   it('opens inline when modal is false', async () => {
