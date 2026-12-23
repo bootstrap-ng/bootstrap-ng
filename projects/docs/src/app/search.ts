@@ -10,7 +10,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { BsCloseButton, BsDialog, BsDialogClose } from 'bootstrap-ng';
+import { BsButton, BsCloseButton, BsDialog, BsDialogClose } from 'bootstrap-ng';
+import {
+  clearRecentVisits,
+  readRecentVisits,
+  type RecentVisit,
+  saveRecentVisit,
+} from './recent-visits';
 
 /** The parts of Pagefind's browser API that the search dialog uses. */
 interface Pagefind {
@@ -27,11 +33,9 @@ interface PagefindResult {
   sub_results: { url: string; title: string; excerpt: string }[];
 }
 
-export interface DocsSearchResult {
-  url: string;
-  path: string;
-  title: string;
-  excerpt: string;
+interface DocsSearchResult extends RecentVisit {
+  /** The excerpt with the matches in `<mark>` tags. */
+  excerptHtml: string;
 }
 
 type SearchStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -44,7 +48,7 @@ const MAX_RESULTS = 8;
  */
 @Component({
   selector: 'docs-search',
-  imports: [BsCloseButton, BsDialog, BsDialogClose],
+  imports: [BsButton, BsCloseButton, BsDialog, BsDialogClose],
   host: {
     '(document:keydown)': 'onDocumentKeydown($event)',
   },
@@ -73,7 +77,8 @@ const MAX_RESULTS = 8;
       #dialog="bsDialog"
       class="docs-search-dialog mt-12"
       aria-labelledby="docs-search-title"
-      (shown)="input.focus()">
+      (shown)="input.focus()"
+      (hidden)="reset()">
       <div class="dialog-header">
         <h2 class="dialog-title h5" id="docs-search-title">Search the docs</h2>
         <button bsCloseButton bsDialogClose></button>
@@ -104,7 +109,34 @@ const MAX_RESULTS = 8;
                   [href]="result.url"
                   (click)="go($event, result)">
                   <span class="d-block fw-semibold fg-body">{{ result.title }}</span>
-                  <span class="d-block fs-sm fg-2" [innerHTML]="result.excerpt"></span>
+                  <span class="d-block fs-sm fg-2" [innerHTML]="result.excerptHtml"></span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else if (!query().trim() && recentVisits().length) {
+          <div class="d-flex align-items-center justify-content-between mt-4">
+            <h3 class="mb-0 fs-sm fw-semibold fg-2" id="docs-search-recent">Recently visited</h3>
+            <button
+              type="button"
+              bsButton="text"
+              size="sm"
+              aria-label="Clear recently visited"
+              (click)="clearRecent()">
+              Clear
+            </button>
+          </div>
+          <ul
+            class="docs-search-results list-unstyled d-flex flex-column gap-1 mt-2 mb-0"
+            aria-labelledby="docs-search-recent">
+            @for (visit of recentVisits(); track visit.url) {
+              <li>
+                <a
+                  class="d-block py-3 px-4 rounded-4 text-decoration-none"
+                  [href]="visit.url"
+                  (click)="go($event, visit)">
+                  <span class="d-block fw-semibold fg-body">{{ visit.title }}</span>
+                  <span class="d-block fs-sm fg-2 text-truncate">{{ visit.excerpt }}</span>
                 </a>
               </li>
             }
@@ -126,6 +158,8 @@ export class DocsSearch {
   protected readonly query = signal('');
   protected readonly results = signal<DocsSearchResult[]>([]);
   protected readonly status = signal<SearchStatus>('idle');
+  /** Results opened before, listed while the search field is empty. */
+  protected readonly recentVisits = signal<RecentVisit[]>([]);
   /** "Ctrl K", or "⌘K" on Apple platforms. Set after hydration so both renders match. */
   protected readonly shortcutLabel = signal('Ctrl K');
 
@@ -144,6 +178,7 @@ export class DocsSearch {
       this.searchInput().nativeElement.focus();
       return;
     }
+    this.recentVisits.set(readRecentVisits());
     this.dialog().show();
     void this.load();
   }
@@ -166,17 +201,38 @@ export class DocsSearch {
       return;
     }
     const data = await Promise.all(search.results.slice(0, MAX_RESULTS).map((r) => r.data()));
+    if (query !== this.query()) {
+      // The field was changed or cleared while this search ran.
+      return;
+    }
     this.results.set(data.map((result) => this.toResult(result)));
     this.status.set('ready');
   }
 
-  protected go(event: MouseEvent, result: DocsSearchResult): void {
+  protected go(event: MouseEvent, result: RecentVisit): void {
+    saveRecentVisit(result);
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
     this.dialog().hide();
-    void this.router.navigateByUrl(result.path);
+    void this.router.navigateByUrl(this.routerPath(result.url));
+  }
+
+  /** Starts the next search from an empty field, so it lists the recent visits. */
+  protected reset(): void {
+    this.query.set('');
+    this.results.set([]);
+    if (this.status() !== 'unavailable') {
+      this.status.set('idle');
+    }
+  }
+
+  protected clearRecent(): void {
+    clearRecentVisits();
+    this.recentVisits.set([]);
+    // The button that had focus is gone.
+    this.searchInput().nativeElement.focus();
   }
 
   protected statusText(): string {
@@ -231,13 +287,18 @@ export class DocsSearch {
   private toResult(result: PagefindResult): DocsSearchResult {
     const pageTitle = result.meta.title?.replace(/ · bootstrap-ng$/, '') ?? result.url;
     const section = result.sub_results.find((sub) => sub.url.includes('#'));
-    const url = section?.url ?? result.url;
+    const excerptHtml = section?.excerpt ?? result.excerpt;
     return {
-      url,
-      path: this.routerPath(url),
+      url: section?.url ?? result.url,
       title: section ? `${pageTitle} › ${section.title}` : pageTitle,
-      excerpt: section?.excerpt ?? result.excerpt,
+      excerpt: this.plainText(excerptHtml),
+      excerptHtml,
     };
+  }
+
+  /** Drops the `<mark>` tags and decodes the entities of a Pagefind excerpt. */
+  private plainText(html: string): string {
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent;
   }
 
   private basePath(): string {
