@@ -26,7 +26,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import {
   autoPosition,
   BsLiveAnnouncer,
-  BsPlacement,
+  BsResponsivePlacement,
   configToken,
   provideConfig,
   uniqueId,
@@ -137,7 +137,7 @@ export interface BsTypeaheadConfig {
   /** Milliseconds to wait after the last keystroke before searching. */
   debounce: number;
   /** Where the list opens relative to the input. */
-  placement: BsPlacement;
+  placement: BsResponsivePlacement;
   /** Accessible label of the suggestion list. */
   listLabel: string;
   /** Text announced to screen readers when suggestions arrive. */
@@ -225,7 +225,7 @@ export class BsTypeahead<T = unknown> implements ControlValueAccessor {
   /** Milliseconds to wait after the last keystroke before searching. */
   readonly debounce = input(this.config.debounce ?? 200, { transform: numberAttribute });
   /** Where the list opens relative to the input. */
-  readonly placement = input<BsPlacement>(this.config.placement ?? 'bottom-start');
+  readonly placement = input<BsResponsivePlacement>(this.config.placement ?? 'bottom-start');
   /** Accessible label of the suggestion list. */
   readonly listLabel = input(this.config.listLabel ?? 'Suggestions');
   /** Text announced to screen readers when suggestions arrive. */

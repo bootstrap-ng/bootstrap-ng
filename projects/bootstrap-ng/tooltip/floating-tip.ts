@@ -20,7 +20,7 @@ import {
 import {
   adjacentTabbable,
   autoPosition,
-  BsPlacement,
+  BsResponsivePlacement,
   replaceDescribedBy,
   tabbables,
   uniqueId,
@@ -35,8 +35,11 @@ export type BsTipContent = string | TemplateRef<unknown> | null | undefined;
  * `provideBsPopoverConfig()`. Inputs set on a component win over them.
  */
 export interface BsTipConfig {
-  /** Where the tip appears. `start` and `end` follow the text direction. */
-  placement: BsPlacement;
+  /**
+   * Where the tip appears. `start` and `end` follow the text direction. Takes breakpoint
+   * prefixes, such as `top md:end`.
+   */
+  placement: BsResponsivePlacement;
   /**
    * Space-separated events that show the tip: `hover`, `focus`, `click`, or `manual`
    * to only open it with `show()`.
@@ -75,8 +78,11 @@ export abstract class BsFloatingTip implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly config = this.injectConfig();
 
-  /** Where the tip appears. `start` and `end` follow the text direction. */
-  readonly placement = input<BsPlacement>(this.config.placement ?? 'top');
+  /**
+   * Where the tip appears. `start` and `end` follow the text direction. Takes breakpoint
+   * prefixes, such as `top md:end`.
+   */
+  readonly placement = input<BsResponsivePlacement>(this.config.placement ?? 'top');
   /**
    * Space-separated events that show the tip: `hover`, `focus`, `click`, or `manual`
    * to only open it with `show()`.
@@ -385,6 +391,7 @@ export abstract class BsFloatingTip implements OnDestroy {
 
     this.stopPositioning = autoPosition(this.element, tip, () => ({
       placement: this.placement(),
+      defaultPlacement: 'top',
       offset: this.offset,
       fallbackPlacements: ['top', 'right', 'bottom', 'left'],
       arrow: tip.querySelector<HTMLElement>(`.${this.name}-arrow`),

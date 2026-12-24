@@ -10,6 +10,8 @@ import { PopoverTemplateExample } from './examples/template';
 import templateHtml from './examples/template.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import templateTs from './examples/template.ts' with { loader: 'text' };
+import { PopoverResponsiveExample } from './examples/responsive';
+import responsiveHtml from './examples/responsive.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Popover',
@@ -32,6 +34,14 @@ const PAGE: DocsPageData = {
       example: PopoverPlacementExample,
       html: placementHtml,
       ts: placementTs,
+    },
+    {
+      id: 'responsive-placement',
+      title: 'Responsive placement',
+      description:
+        'Prefix a placement with a breakpoint (<code>sm</code>, <code>md</code>, <code>lg</code>, <code>xl</code> or <code>2xl</code>) to use it from that width up, such as <code>placement="top md:end"</code>. The value without a prefix applies below them, or <code>top</code> if there is none.',
+      example: PopoverResponsiveExample,
+      html: responsiveHtml,
     },
     {
       id: 'template',
@@ -63,7 +73,7 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'placement',
-          type: 'BsPlacement',
+          type: 'BsResponsivePlacement',
           default: "'top'",
           description:
             'Where the tip appears. start and end follow the text direction. Flips when there is no room.',
