@@ -23,6 +23,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Password strength: `strengthChange` emits when the level changes.
 - Scrollspy: `rootMargin` and `threshold` set the options of its `IntersectionObserver`.
 - Tabs: `hash` on a `bsTabPane` shows it when the URL's fragment is its id.
+- Toast: changing `autohide` or `delay` applies to a toast that is already shown.
 - Tooltip and popover: new `offset`, `customClass`, `fallbackPlacements`, `boundary`, `container`, `disabled` and `update()`, and `delay` takes `{ show, hide }`.
 - Tooltip, popover and menu: `offset` can be a function.
 - Tooltip, popover, menu, combobox, datepicker and typeahead: `placement` can change at breakpoints, such as `placement="top md:end"`.
