@@ -6,7 +6,7 @@
     Close shipping
   </button>
 </div>
-<div bsAccordion [exclusive]="false">
+<div bsAccordion [exclusive]="false" size="sm" style="--bs-accordion-border-radius: 3px">
   <details bsAccordionItem [(open)]="shipping">
     <summary bsAccordionHeader>Shipping ({{ shipping() ? 'open' : 'closed' }})</summary>
     <div bsAccordionBody>Orders ship within two working days.</div>

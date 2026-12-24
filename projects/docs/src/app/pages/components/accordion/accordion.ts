@@ -20,7 +20,7 @@ const PAGE: DocsPageData = {
       id: 'basic',
       title: 'Example',
       description:
-        'Items that share a group open one at a time, like Bootstrap’s exclusive accordion. Add the <code>open</code> attribute to show an item at first.',
+        '<strong>Always use the small variant</strong> by adding <code>size="sm"</code>, and set <code>--bs-accordion-border-radius</code> to <code>3px</code>. Items that share a group open one at a time, like Bootstrap’s exclusive accordion. Add the <code>open</code> attribute to show an item at first.',
       example: AccordionBasicExample,
       html: basicHtml,
     },
@@ -28,7 +28,7 @@ const PAGE: DocsPageData = {
       id: 'theme',
       title: 'Theme and size',
       description:
-        'Use <code>theme</code> to color open items and <code>size="sm"</code> for a compact accordion.',
+        'Use <code>theme</code> to color open items. <code>size="sm"</code> gives the compact accordion used throughout this page.',
       example: AccordionThemeExample,
       html: themeHtml,
     },
