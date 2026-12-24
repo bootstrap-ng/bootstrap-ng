@@ -520,7 +520,17 @@ describe('BsComboboxInput', () => {
       await press(input, 'ArrowDown');
       expect(options[0].classList).toContain('active');
       await press(input, 'Enter', { isComposing: true });
+      // Safari ends the composition before the keydown.
+      const init = { keyCode: 229 };
+      await press(input, 'Enter', init);
       expect(host.language.value).toBeNull();
+
+      const onParent = vi.fn();
+      input.parentElement!.addEventListener('keydown', onParent);
+      await press(input, 'Escape', { isComposing: true });
+      await press(input, 'Escape', init);
+      expect(options[0].classList).toContain('active');
+      expect(onParent).not.toHaveBeenCalled();
     });
 
     it('starts the highlight at the selected option, or the last one with ArrowUp', async () => {

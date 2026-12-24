@@ -24,7 +24,7 @@ import {
   BsValidation,
   BsValueControl,
 } from 'bootstrap-ng/forms';
-import { BsLiveAnnouncer, uniqueId } from 'bootstrap-ng/util';
+import { BsLiveAnnouncer, isImeKey, uniqueId } from 'bootstrap-ng/util';
 import { BS_COMBOBOX_CONFIG, BsComboboxMenu, BsComboboxOption } from './combobox';
 import { BsComboboxHost, normalize } from './shared';
 
@@ -461,7 +461,7 @@ export class BsComboboxInput extends BsValueControl<unknown> implements BsCombob
   }
 
   protected onInputKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) {
+    if (isImeKey(event)) {
       return;
     }
     switch (event.key) {

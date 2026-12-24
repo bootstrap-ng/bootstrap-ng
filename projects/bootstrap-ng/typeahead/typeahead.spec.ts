@@ -245,6 +245,12 @@ describe('BsTypeahead', () => {
     await vi.waitFor(() => expect(options().length).toBe(3));
     key('ArrowDown', { isComposing: true });
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    key('ArrowDown');
+    // Safari ends the composition before the keydown.
+    const init = { keyCode: 229 };
+    key('Enter', init);
+    key('Escape', init);
+    expect(listbox()).not.toBeNull();
     key('Enter', { isComposing: true });
     expect(input.value).toBe('ap');
     expect(host.control.value).toBe('ap');

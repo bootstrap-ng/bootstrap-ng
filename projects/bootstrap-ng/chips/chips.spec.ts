@@ -72,14 +72,28 @@ describe('BsChipInput', () => {
     expect(root.querySelector('label')!.htmlFor).toBe(input.id);
   });
 
-  it('ignores Enter while IME composition is active', async () => {
+  it.each([
+    ['while IME composition is active', { isComposing: true }],
+    // Safari ends the composition before the keydown.
+    ['that ended a composition in Safari', { keyCode: 229 }],
+  ])('ignores Enter %s', async (_, init) => {
     const { input, chips, component } = await setup();
     input.value = 'さ';
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }),
-    );
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init }));
     await vi.waitFor(() => expect(component.tags.value).toEqual(['One', 'Two']));
     expect(chips()).toHaveLength(2);
+  });
+
+  it('keeps the text and the parent open on Escape that cancels a composition', async () => {
+    const { input } = await setup();
+    const onParent = vi.fn();
+    input.parentElement!.addEventListener('keydown', onParent);
+    input.value = 'さ';
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }));
+    }
+    expect(input.value).toBe('さ');
+    expect(onParent).not.toHaveBeenCalled();
   });
 
   it('adds chips with Enter and the separator', async () => {
