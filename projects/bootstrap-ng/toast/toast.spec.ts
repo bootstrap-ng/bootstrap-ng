@@ -149,6 +149,26 @@ describe('BsToast', () => {
     await vi.waitFor(() => expect(host.open()).toBe(false));
   });
 
+  it('starts and stops hiding when autohide changes while it is shown', async () => {
+    const { fixture, host } = await setup();
+    host.autohide.set(false);
+    host.open.set(true);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(host.shown).toBe(1));
+
+    host.autohide.set(true);
+    fixture.detectChanges();
+    host.autohide.set(false);
+    fixture.detectChanges();
+    // Longer than the 50ms delay.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(host.open()).toBe(true);
+
+    host.autohide.set(true);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(host.open()).toBe(false));
+  });
+
   it('does nothing once destroyed during its transition', async () => {
     const { fixture, host, toast } = await setup();
     const announce = vi.spyOn(TestBed.inject(BsLiveAnnouncer), 'announce');

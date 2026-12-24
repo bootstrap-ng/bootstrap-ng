@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   booleanAttribute,
   Directive,
+  effect,
   ElementRef,
   inject,
   input,
@@ -10,6 +11,7 @@ import {
   OnDestroy,
   output,
   Provider,
+  untracked,
 } from '@angular/core';
 import {
   adjacentTabbable,
@@ -115,6 +117,8 @@ export class BsToast implements OnDestroy {
   private timeout: ReturnType<typeof setTimeout> | undefined;
   private readonly interacting = { mouse: false, focus: false };
   private destroyed = false;
+  /** Whether the toast is open and its transition has finished. */
+  private isShown = false;
   /** Where focus was before it entered the toast, to return it there on hide. */
   private returnFocus: HTMLElement | null = null;
 
@@ -126,6 +130,7 @@ export class BsToast implements OnDestroy {
         return;
       }
       rendered = open;
+      this.isShown = false;
       this.clearTimeout();
       if (!open) {
         // A hidden toast gets no focusout or mouseleave, so the next show would stay paused.
@@ -139,12 +144,21 @@ export class BsToast implements OnDestroy {
         }
         if (open) {
           this.announcer.announce(this.announcement(), this.live());
+          this.isShown = true;
           this.shown.emit();
           this.scheduleHide();
         } else {
           this.hidden.emit();
         }
       });
+    });
+    // Apply a new `autohide` or `delay` to a toast that is already shown.
+    effect(() => {
+      this.autohide();
+      this.delay();
+      if (this.isShown) {
+        untracked(() => this.scheduleHide());
+      }
     });
   }
 
