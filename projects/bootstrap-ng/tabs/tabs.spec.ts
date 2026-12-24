@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BsTab, BsTabContent, BsTabPane, BsTabs } from './tabs';
@@ -20,6 +21,25 @@ import { BsTab, BsTabContent, BsTabPane, BsTabs } from './tabs';
   `,
 })
 class Host {
+  readonly active = signal<string | undefined>(undefined);
+}
+
+@Component({
+  imports: [BsTabs, BsTab, BsTabContent, BsTabPane],
+  template: `
+    <nav bsTabs #tabs="bsTabs" id="hash" [(active)]="active" aria-label="Sections">
+      <button bsTab="home">Home</button>
+      <button bsTab="my account">Account</button>
+      <button bsTab="disabled" disabled>Disabled</button>
+    </nav>
+    <div [bsTabContent]="tabs">
+      <div bsTabPane="home">Home pane</div>
+      <div bsTabPane="my account" hash>Account pane</div>
+      <div bsTabPane="disabled" hash>Disabled pane</div>
+    </div>
+  `,
+})
+class HashHost {
   readonly active = signal<string | undefined>(undefined);
 }
 
@@ -278,5 +298,21 @@ describe('BsTabs', () => {
     expect(pane.id).toBe('spaced-pane-my%20account');
     expect(tab.getAttribute('aria-controls')).toBe(pane.id);
     expect(pane.getAttribute('aria-labelledby')).toBe(tab.id);
+  });
+
+  it('shows the pane named by the URL fragment, unless its tab is disabled', async () => {
+    const location = TestBed.inject(Location);
+    location.go('/#hash-pane-my%20account');
+    const fixture = TestBed.createComponent(HashHost);
+    const pane: HTMLElement = fixture.nativeElement.querySelectorAll('.tab-pane')[1];
+    const scroll = vi.spyOn(pane, 'scrollIntoView');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.active()).toBe('my account');
+    expect(pane.classList).toContain('active');
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+
+    location.go('/#hash-pane-disabled');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.active()).toBe('my account');
   });
 });

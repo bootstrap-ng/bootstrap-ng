@@ -1,0 +1,5 @@
+<p><a [routerLink]="[]" fragment="release-notes">Link to the release notes</a></p>
+<button type="button" bsButton class="mb-3" [bsCollapseToggle]="notes">Release notes</button>
+<div bsCollapse #notes="bsCollapse" id="release-notes" hash>
+  <div class="card card-body">This opens when the URL ends in #release-notes.</div>
+</div>

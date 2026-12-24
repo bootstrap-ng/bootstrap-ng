@@ -2,15 +2,21 @@ import {
   afterNextRender,
   afterRenderEffect,
   booleanAttribute,
+  DestroyRef,
   Directive,
+  DOCUMENT,
   ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
-import { uniqueId, waitForTransition } from 'bootstrap-ng/util';
+import { openFromHash, uniqueId, waitForTransition } from 'bootstrap-ng/util';
+
+/** The rendered collapses, to find the others with the same `parent`. */
+const rendered = new Set<BsCollapse>();
 
 /**
  * Shows and hides content. Bootstrap 6 animates the size in CSS, so the directive
@@ -34,6 +40,7 @@ import { uniqueId, waitForTransition } from 'bootstrap-ng/util';
 })
 export class BsCollapse {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly document = inject(DOCUMENT);
 
   /** Whether the content is open. Supports two-way binding with `[(open)]`. */
   // eslint-disable-next-line @angular-eslint/no-input-rename -- `open` state pattern, see AGENTS.md
@@ -47,6 +54,13 @@ export class BsCollapse {
   readonly horizontal = input(false, { transform: booleanAttribute });
   /** Element id, used for `aria-controls` on toggles. Generated when not set. */
   readonly id = input(uniqueId('bs-collapse'));
+  /**
+   * Groups collapses like an accordion: opening one closes the others with the same
+   * `parent`, an element or a CSS selector. A selector finds the closest ancestor first.
+   */
+  readonly parent = input<HTMLElement | string | null>(null);
+  /** Opens the content and scrolls to it when the URL's fragment (`#id`) is its `id`. */
+  readonly hash = input(false, { transform: booleanAttribute });
 
   /** Emits after the content is shown and its transition has finished. */
   readonly shown = output();
@@ -63,15 +77,28 @@ export class BsCollapse {
   constructor() {
     afterNextRender(() => {
       requestAnimationFrame(() => this.firstFrame.set(false));
+      rendered.add(this);
     });
-    let rendered: boolean | undefined;
+    inject(DestroyRef).onDestroy(() => rendered.delete(this));
+    openFromHash({
+      enabled: this.hash,
+      id: this.id,
+      open: () => {
+        this.show();
+        return true;
+      },
+    });
+    let renderedOpen: boolean | undefined;
     afterRenderEffect(() => {
       const open = this.isOpen();
-      if (rendered === undefined || rendered === open) {
-        rendered = open;
+      if (renderedOpen === undefined || renderedOpen === open) {
+        renderedOpen = open;
         return;
       }
-      rendered = open;
+      renderedOpen = open;
+      if (open) {
+        untracked(() => this.closeSiblings());
+      }
       void waitForTransition(this.element).then(() => {
         if (this.isOpen() === open) {
           (open ? this.shown : this.hidden).emit();
@@ -90,6 +117,25 @@ export class BsCollapse {
 
   toggle(): void {
     this.setOpen(!this.isOpen());
+  }
+
+  private closeSiblings(): void {
+    const parent = this.parentElement();
+    if (!parent) {
+      return;
+    }
+    for (const other of rendered) {
+      if (other !== this && other.isOpen() && other.parentElement() === parent) {
+        other.hide();
+      }
+    }
+  }
+
+  private parentElement(): Element | null {
+    const parent = this.parent();
+    return typeof parent === 'string'
+      ? (this.element.closest(parent) ?? this.document.querySelector(parent))
+      : parent;
   }
 
   private setOpen(open: boolean): void {

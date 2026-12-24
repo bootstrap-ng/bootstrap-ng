@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BsCollapse, BsCollapseToggle } from './collapse';
@@ -13,6 +14,34 @@ import { BsCollapse, BsCollapseToggle } from './collapse';
 class Host {
   readonly open = signal(false);
   shown = 0;
+}
+
+@Component({
+  imports: [BsCollapse],
+  template: `
+    <div class="group"></div>
+    <div #group class="group">
+      <div bsCollapse [parent]="group" open>One</div>
+      <div bsCollapse [parent]="group" [(open)]="two">Two</div>
+      <div bsCollapse parent=".group">Three</div>
+      <div bsCollapse open>Not grouped</div>
+    </div>
+  `,
+})
+class ParentHost {
+  readonly two = signal(false);
+}
+
+@Component({
+  imports: [BsCollapse],
+  template: `
+    <div bsCollapse id="hash one" hash [(open)]="one">One</div>
+    <div bsCollapse id="hash-two" [hash]="hash()">Two</div>
+  `,
+})
+class HashHost {
+  readonly one = signal(false);
+  readonly hash = signal(false);
 }
 
 describe('BsCollapse', () => {
@@ -118,6 +147,70 @@ describe('BsCollapse', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(content.style.transition).toBe('');
+    });
+  });
+
+  it('closes the others with the same parent when one opens', async () => {
+    const fixture = TestBed.createComponent(ParentHost);
+    await fixture.whenStable();
+    const collapses = fixture.debugElement
+      .queryAll((element) => element.classes['collapse'] ?? false)
+      .map((element) => element.injector.get(BsCollapse));
+    const open = () => collapses.map((collapse) => collapse.isOpen());
+    expect(open()).toEqual([true, false, false, true]);
+
+    fixture.componentInstance.two.set(true);
+    await fixture.whenStable();
+    expect(open()).toEqual([false, true, false, true]);
+
+    // A selector finds the same parent as the element: the closest, not the first on the page.
+    collapses[2]?.show();
+    await fixture.whenStable();
+    expect(open()).toEqual([false, false, true, true]);
+    expect(fixture.componentInstance.two()).toBe(false);
+  });
+
+  describe('with a URL fragment', () => {
+    it('opens and scrolls to the content on load', async () => {
+      TestBed.inject(Location).go('/#hash%20one');
+      const fixture = TestBed.createComponent(HashHost);
+      const content: HTMLElement = fixture.nativeElement.querySelector('.collapse');
+      const scroll = vi.spyOn(content, 'scrollIntoView');
+      await fixture.whenStable();
+      expect(content.classList).toContain('show');
+      expect(fixture.componentInstance.one()).toBe(true);
+      await vi.waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+    });
+
+    it('opens on navigation, only with `hash`, and stays closed when closed', async () => {
+      const fixture = TestBed.createComponent(HashHost);
+      await fixture.whenStable();
+      const location = TestBed.inject(Location);
+      const collapse = fixture.debugElement.children[1].injector.get(BsCollapse);
+
+      // The Angular router navigates like this, without a `hashchange` event.
+      location.go(`${location.path()}#hash-two`);
+      await fixture.whenStable();
+      expect(collapse.isOpen()).toBe(false);
+
+      fixture.componentInstance.hash.set(true);
+      await fixture.whenStable();
+      expect(collapse.isOpen()).toBe(true);
+
+      collapse.hide();
+      location.go(`${location.path()}?page=2#hash-two`);
+      await fixture.whenStable();
+      expect(collapse.isOpen()).toBe(false);
+
+      location.go('/#%');
+      location.go('/#hash-two');
+      await fixture.whenStable();
+      expect(collapse.isOpen()).toBe(true);
+
+      collapse.hide();
+      location.go('/');
+      location.back();
+      await vi.waitFor(() => expect(collapse.isOpen()).toBe(true));
     });
   });
 });

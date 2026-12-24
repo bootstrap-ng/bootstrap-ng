@@ -6,6 +6,8 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 - Button: `[(pressed)]` makes a toggle button.
 - Carousel: `interval` on a `bsCarouselItem` overrides the carousel's for that slide.
+- Collapse: `hash` opens the content and scrolls to it when the URL's fragment is its `id`, also with the Angular router.
+- Collapse: opening one closes the others with the same `parent`, an element or a CSS selector.
 - Combobox: `maxItems` limits the values of a `multiple` button combobox too, and `bsComboboxMenu` takes `offset` and `boundary`.
 - Datepicker: `positionElement` opens the calendar next to another element.
 - Dialog: `BsDialogService.open()` takes `modal: false`.
@@ -16,6 +18,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - OTP input: `pasteTransformer` changes pasted text before it is filtered, for example to take the code out of a message.
 - Password strength: `strengthChange` emits when the level changes.
 - Scrollspy: `rootMargin` and `threshold` set the options of its `IntersectionObserver`.
+- Tabs: `hash` on a `bsTabPane` shows it when the URL's fragment is its id.
 - Tooltip and popover: new `offset`, `customClass`, `fallbackPlacements`, `boundary`, `container`, `disabled` and `update()`, and `delay` takes `{ show, hide }`.
 - Tooltip, popover and menu: `offset` can be a function.
 - Tooltip, popover, menu, combobox, datepicker and typeahead: `placement` can change at breakpoints, such as `placement="top md:end"`.

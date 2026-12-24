@@ -1,0 +1,12 @@
+<div class="d-flex gap-2 mb-3">
+  <button type="button" bsButton [bsCollapseToggle]="shipping">Shipping</button>
+  <button type="button" bsButton [bsCollapseToggle]="returns">Returns</button>
+</div>
+<div #group>
+  <div bsCollapse #shipping="bsCollapse" [parent]="group">
+    <div class="card card-body">Orders ship within two working days.</div>
+  </div>
+  <div bsCollapse #returns="bsCollapse" [parent]="group">
+    <div class="card card-body">Send items back within 30 days for a full refund.</div>
+  </div>
+</div>
