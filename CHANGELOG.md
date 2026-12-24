@@ -2,7 +2,7 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
-## Unreleased
+## 6.0.0-alpha.20 - 2026-12-24
 
 - Button: `[(pressed)]` makes a toggle button.
 - Carousel: `interval` on a `bsCarouselItem` overrides the carousel's for that slide.
