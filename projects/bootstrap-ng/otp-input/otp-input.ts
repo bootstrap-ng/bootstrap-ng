@@ -104,6 +104,12 @@ export class BsOtp {
   /** Size of the slots. */
   readonly size = input<'sm' | 'lg' | null>(null);
 
+  /**
+   * Changes pasted text before the characters that `type` doesn't accept are dropped,
+   * for example to take the code out of a whole message.
+   */
+  readonly pasteTransformer = input<((text: string) => string) | null>(null);
+
   /** Emits the code when every slot is filled. */
   readonly complete = output<string>();
 
@@ -247,7 +253,7 @@ export class BsOtpInput {
     }
     // Filter before applying the length limit. The browser cuts clipboard text to
     // `maxlength` first, which would drop characters that follow a dash or space.
-    const sanitized = this.sanitize(pasted);
+    const sanitized = this.sanitize(this.otp.pasteTransformer()?.(pasted) ?? pasted);
     let start = this.element.selectionStart ?? this.element.value.length;
     let end = this.element.selectionEnd ?? start;
     if (sanitized.length === this.maxlength()) {

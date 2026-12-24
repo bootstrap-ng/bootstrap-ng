@@ -138,6 +138,14 @@ const PAGE: DocsPageData = {
           description: 'Accessible name of the meter.',
         },
       ],
+      outputs: [
+        {
+          name: 'strengthChange',
+          type: 'BsStrengthLevel | null',
+          description:
+            "Emits the level when it changes, or null when the password is emptied. Doesn't emit for the initial password.",
+        },
+      ],
       methods: [
         {
           name: 'strength',

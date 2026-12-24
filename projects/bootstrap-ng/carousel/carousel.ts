@@ -86,7 +86,7 @@ export function provideBsCarouselConfig(config: Partial<BsCarouselConfig>): Prov
     'aria-roledescription': 'carousel',
     '[id]': 'id()',
     '[class.carousel-playing]': 'isCycling()',
-    '[style.--bs-carousel-interval]': 'interval() + "ms"',
+    '[style.--bs-carousel-interval]': 'currentInterval() + "ms"',
     '(keydown)': 'onKeydown($event)',
     '(mouseenter)': 'hovered.set(true)',
     '(mouseleave)': 'hovered.set(false)',
@@ -119,6 +119,11 @@ export class BsCarousel {
   readonly keyboard = input(this.config.keyboard ?? true, { transform: booleanAttribute });
   /** Element id. Generated when not set. */
   readonly id = input(uniqueId('bs-carousel'));
+
+  /** How long the active slide stays while playing: its own `interval` or the carousel's. */
+  protected readonly currentInterval = computed(
+    () => this.items()[this.active()]?.interval() ?? this.interval(),
+  );
 
   /** Number of slides. */
   readonly count = computed(() => this.items().length);
@@ -182,10 +187,11 @@ export class BsCarousel {
 
     effect((onCleanup) => {
       this.active();
+      const interval = this.currentInterval();
       if (!this.rendered() || !this.isCycling()) {
         return;
       }
-      const timer = setTimeout(() => this.step(1), this.interval());
+      const timer = setTimeout(() => this.step(1), interval);
       onCleanup(() => clearTimeout(timer));
     });
 
@@ -538,6 +544,10 @@ export class BsCarouselItem {
   /** Accessible label. Defaults to "n of total". */
   // eslint-disable-next-line @angular-eslint/no-input-rename -- mirrors the native aria-label attribute
   readonly label = input<string | null>(null, { alias: 'aria-label' });
+  /** Time in milliseconds this slide stays while playing. Defaults to the carousel's `interval`. */
+  readonly interval = input<number | null, unknown>(null, {
+    transform: (value) => (value === null ? null : numberAttribute(value, 0) || null),
+  });
   protected readonly generatedLabel = computed(
     () => `${this.index() + 1} of ${this.carousel.count()}`,
   );

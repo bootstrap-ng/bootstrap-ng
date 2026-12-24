@@ -6,6 +6,7 @@ import {
   inject,
   input,
   numberAttribute,
+  output,
   Provider,
   signal,
 } from '@angular/core';
@@ -172,6 +173,12 @@ export class BsStrength {
   /** Accessible name of the meter. */
   readonly ariaLabel = input(this.config.ariaLabel ?? 'Password strength', { alias: 'aria-label' });
 
+  /**
+   * Emits the level when it changes, or `null` when the password is emptied. Doesn't emit
+   * for the initial password.
+   */
+  readonly strengthChange = output<BsStrengthLevel | null>();
+
   protected readonly levels = LEVELS;
   private readonly typed = signal('');
 
@@ -214,6 +221,14 @@ export class BsStrength {
   });
 
   constructor() {
+    let previous: BsStrengthLevel | null | undefined;
+    effect(() => {
+      const strength = this.strength();
+      if (previous !== undefined && previous !== strength) {
+        this.strengthChange.emit(strength);
+      }
+      previous = strength;
+    });
     effect((onCleanup) => {
       const element = this.input();
       if (!element) {

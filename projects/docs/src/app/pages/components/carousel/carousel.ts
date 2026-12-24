@@ -47,7 +47,7 @@ const PAGE: DocsPageData = {
       id: 'autoplay',
       title: 'Autoplay',
       description:
-        '<code>autoplay</code> cycles through the slides every <code>interval</code> milliseconds, pausing on hover and while the page is hidden. Using a control, an indicator, the keyboard or swiping stops autoplay for good. Always add a <code>bsCarouselPlayPause</code> button, as WCAG 2.2.2 requires a way to pause moving content.',
+        '<code>autoplay</code> cycles through the slides every <code>interval</code> milliseconds, which a slide can override with its own <code>interval</code>, pausing on hover and while the page is hidden. Using a control, an indicator, the keyboard or swiping stops autoplay for good. Always add a <code>bsCarouselPlayPause</code> button, as WCAG 2.2.2 requires a way to pause moving content.',
       example: CarouselAutoplayExample,
       html: autoplayHtml,
     },
@@ -170,6 +170,13 @@ const PAGE: DocsPageData = {
           type: 'string',
           default: 'n of total',
           description: 'Accessible label of the slide.',
+        },
+        {
+          name: 'interval',
+          type: 'number | null',
+          default: 'null',
+          description:
+            'Milliseconds this slide stays while playing. Defaults to the interval of the carousel.',
         },
       ],
       methods: [

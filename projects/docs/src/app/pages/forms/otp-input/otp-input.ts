@@ -145,6 +145,13 @@ const PAGE: DocsPageData = {
           default: 'null',
           description: 'Size of the slots.',
         },
+        {
+          name: 'pasteTransformer',
+          type: '((text: string) => string) | null',
+          default: 'null',
+          description:
+            'Changes pasted text before characters that type does not accept are dropped, for example to take the code out of a message.',
+        },
       ],
       outputs: [
         {

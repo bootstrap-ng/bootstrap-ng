@@ -4,10 +4,15 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 ## Unreleased
 
+- Button: `[(pressed)]` makes a toggle button.
+- Carousel: `interval` on a `bsCarouselItem` overrides the carousel's for that slide.
 - Combobox: `maxItems` limits the values of a `multiple` button combobox too, and `bsComboboxMenu` takes `offset` and `boundary`.
 - Datepicker: `positionElement` opens the calendar next to another element.
 - Menu: `reference` places it next to the toggle's parent, another element or a point, `display="static"` leaves the position to CSS, and new `boundary` and `update()`.
 - Nav overflow: `moreIcon` and `menuPlacement` change the icon of the "More" toggle and where its menu opens.
+- OTP input: `pasteTransformer` changes pasted text before it is filtered, for example to take the code out of a message.
+- Password strength: `strengthChange` emits when the level changes.
+- Scrollspy: `rootMargin` and `threshold` set the options of its `IntersectionObserver`.
 - Tooltip and popover: new `offset`, `customClass`, `fallbackPlacements`, `boundary`, `container`, `disabled` and `update()`, and `delay` takes `{ show, hide }`.
 - Tooltip, popover and menu: `offset` can be a function.
 - Tooltip, popover, menu, combobox, datepicker and typeahead: `placement` can change at breakpoints, such as `placement="top md:end"`.

@@ -708,6 +708,15 @@ test('table rows can be selected and expanded', async ({ page }) => {
   await expect(detail.locator('dl')).toBeVisible();
 });
 
+test('toggle buttons stay pressed', async ({ page }) => {
+  await page.goto('components/button/');
+  const italic = example(page, 'toggle').getByRole('button', { name: 'Italic' });
+  await expect(italic).toHaveAttribute('aria-pressed', 'false');
+  await italic.click();
+  await expect(italic).toHaveAttribute('aria-pressed', 'true');
+  await expect(italic).toHaveClass(/\bactive\b/);
+});
+
 test('table columns resize with the keyboard and move with buttons', async ({ page }) => {
   await page.goto('components/table/');
   const demo = example(page, 'columns');
