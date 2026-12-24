@@ -1,5 +1,6 @@
 import {
   afterEveryRender,
+  afterRenderEffect,
   Component,
   computed,
   effect,
@@ -221,14 +222,6 @@ export class BsStrength {
   });
 
   constructor() {
-    let previous: BsStrengthLevel | null | undefined;
-    effect(() => {
-      const strength = this.strength();
-      if (previous !== undefined && previous !== strength) {
-        this.strengthChange.emit(strength);
-      }
-      previous = strength;
-    });
     effect((onCleanup) => {
       const element = this.input();
       if (!element) {
@@ -246,6 +239,17 @@ export class BsStrength {
         if (element) {
           this.typed.set(element.value);
         }
+      },
+    });
+    // After the reads above, so the first level is that of the initial password.
+    let previous: BsStrengthLevel | null | undefined;
+    afterRenderEffect({
+      read: () => {
+        const strength = this.strength();
+        if (previous !== undefined && previous !== strength) {
+          this.strengthChange.emit(strength);
+        }
+        previous = strength;
       },
     });
   }
