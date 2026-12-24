@@ -4,14 +4,22 @@ import {
   Directive,
   DOCUMENT,
   ElementRef,
+  ErrorHandler,
   inject,
   input,
   linkedSignal,
   OnDestroy,
   output,
+  untracked,
 } from '@angular/core';
 import { releaseModalGuests, waitForTransition } from 'bootstrap-ng/util';
 import type { BsDialogConfig } from './dialog';
+
+/**
+ * Decides whether a dialog or drawer may close: return `false`, or a promise of it, to
+ * keep it open.
+ */
+export type BsBeforeClose = () => boolean | Promise<boolean>;
 
 const CLASS_NAME_OPEN = 'dialog-open';
 const CLASS_NAME_HIDING = 'hiding';
@@ -36,6 +44,7 @@ const scrollLocks = new WeakMap<Document, Set<BsDialogBase>>();
 export abstract class BsDialogBase implements OnDestroy {
   protected readonly element = inject<ElementRef<HTMLDialogElement>>(ElementRef).nativeElement;
   protected readonly document = inject(DOCUMENT);
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly config = this.injectConfig();
 
   /** Whether the element is open. Supports two-way binding with `[(open)]`. */
@@ -55,6 +64,13 @@ export abstract class BsDialogBase implements OnDestroy {
   readonly keyboard = input(this.config.keyboard ?? true, { transform: booleanAttribute });
   /** Animates opening and closing. */
   readonly animation = input(this.config.animation ?? true, { transform: booleanAttribute });
+  /**
+   * Asked before it closes through Escape, the backdrop, a close button, `hide()` or
+   * `toggle()`, for example to confirm that unsaved changes may be lost. Setting `open`
+   * closes it without asking, and `keyboard` and a `'static'` backdrop come first. A
+   * promise that rejects keeps it open.
+   */
+  readonly beforeClose = input<BsBeforeClose | null>(null);
 
   /** Emits after the element is shown and its transition has finished. */
   readonly shown = output();
@@ -62,6 +78,11 @@ export abstract class BsDialogBase implements OnDestroy {
   readonly hidden = output();
   /** Emits when the user dismisses it with Escape or the backdrop. */
   readonly dismissed = output<'escape' | 'backdrop'>();
+  /**
+   * Emits when the user tries to dismiss a modal one that stays open: with Escape when
+   * `keyboard` is `false`, or by clicking a `'static'` backdrop.
+   */
+  readonly closePrevented = output<'escape' | 'backdrop'>();
 
   /** `dialog` or `drawer`: the prefix of Bootstrap's state classes. */
   protected abstract readonly prefix: 'dialog' | 'drawer';
@@ -82,6 +103,8 @@ export abstract class BsDialogBase implements OnDestroy {
   private closeEventPending = false;
   /** Bumped on every show and hide, so a stale transition knows it was superseded. */
   private run = 0;
+  /** Set while waiting for the promise of `beforeClose`. */
+  private closeCheck: symbol | null = null;
   private pointerDownTarget: EventTarget | null = null;
   private destroyed = false;
 
@@ -106,11 +129,15 @@ export abstract class BsDialogBase implements OnDestroy {
   }
 
   hide(): void {
-    this.setOpen(false);
+    this.requestClose();
   }
 
   toggle(): void {
-    this.setOpen(!this.isOpen());
+    if (this.isOpen()) {
+      this.hide();
+    } else {
+      this.show();
+    }
   }
 
   ngOnDestroy(): void {
@@ -165,6 +192,7 @@ export abstract class BsDialogBase implements OnDestroy {
 
   private async hideElement(): Promise<void> {
     const run = ++this.run;
+    this.closeCheck = null;
     this.hiding = true;
     // `.hiding` plays the exit transition. A centered modal dialog stays in the top
     // layer until it ends, so its position and `::backdrop` do not vanish mid-animation.
@@ -221,7 +249,8 @@ export abstract class BsDialogBase implements OnDestroy {
     }
   }
 
-  private async bounce(): Promise<void> {
+  private async bounce(reason: 'escape' | 'backdrop'): Promise<void> {
+    this.closePrevented.emit(reason);
     const staticClass = `${this.prefix}-static`;
     this.element.classList.add(staticClass);
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -254,7 +283,7 @@ export abstract class BsDialogBase implements OnDestroy {
       // Elements opened inline do not get a native `cancel` event.
       event.preventDefault();
       this.dismiss('escape');
-    } else if (!this.keyboard()) {
+    } else if (!this.keyboard() || this.beforeClose()) {
       // Browsers skip `cancel` and close outright on a repeated Escape without user
       // activation in between, so stop the close request before it starts.
       event.preventDefault();
@@ -281,7 +310,7 @@ export abstract class BsDialogBase implements OnDestroy {
       return;
     }
     if (this.backdrop() === 'static') {
-      void this.bounce();
+      void this.bounce('backdrop');
       return;
     }
     this.dismiss('backdrop');
@@ -295,6 +324,7 @@ export abstract class BsDialogBase implements OnDestroy {
     }
     // Closed outside the directive, for example by `<form method="dialog">`.
     if (!this.hiding && this.isOpen() && !this.element.open) {
+      this.closeCheck = null;
       this.closeAndCleanup();
       if (this.nonmodalClass) {
         this.element.classList.remove(this.nonmodalClass);
@@ -307,12 +337,48 @@ export abstract class BsDialogBase implements OnDestroy {
   private dismiss(reason: 'escape' | 'backdrop'): void {
     if (reason === 'escape' && !this.keyboard()) {
       if (this.openedAsModal) {
-        void this.bounce();
+        void this.bounce(reason);
       }
       return;
     }
-    this.dismissed.emit(reason);
-    this.hide();
+    this.requestClose(reason);
+  }
+
+  /** Closes unless `beforeClose` objects. */
+  private requestClose(reason?: 'escape' | 'backdrop'): void {
+    if (!this.isOpen() || this.closeCheck) {
+      return;
+    }
+    const close = () => {
+      if (reason) {
+        this.dismissed.emit(reason);
+      }
+      this.setOpen(false);
+    };
+    const allowed = untracked(() => this.beforeClose()?.() ?? true);
+    if (typeof allowed === 'boolean') {
+      if (allowed) {
+        close();
+      }
+      return;
+    }
+    const check = Symbol('beforeClose');
+    this.closeCheck = check;
+    void allowed
+      .then((result) => {
+        // It may have been closed another way, and even reopened, in the meantime.
+        if (result && this.closeCheck === check && !this.destroyed) {
+          close();
+        }
+      })
+      .catch((error: unknown) => {
+        this.errorHandler.handleError(error);
+      })
+      .finally(() => {
+        if (this.closeCheck === check) {
+          this.closeCheck = null;
+        }
+      });
   }
 }
 

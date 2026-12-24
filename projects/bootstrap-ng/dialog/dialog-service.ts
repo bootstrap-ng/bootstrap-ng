@@ -19,7 +19,7 @@ import {
 import { BS_DRAWER_CONFIG, BsDrawer } from './drawer';
 import { uniqueId } from 'bootstrap-ng/util';
 import { BS_DIALOG_CONFIG, BsDialog } from './dialog';
-import { BsDialogBase } from './dialog-base';
+import { type BsBeforeClose, BsDialogBase } from './dialog-base';
 
 /** Width of a dialog opened by `BsDialogService`. */
 export type BsDialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'fullscreen';
@@ -47,6 +47,11 @@ export interface BsOverlayOptions {
   keyboard?: boolean;
   /** Animates opening and closing. Defaults to `true`. */
   animation?: boolean;
+  /**
+   * Asked before it is dismissed with Escape, the backdrop, `bsDialogClose` or
+   * `dismiss()`. Return `false`, or a promise of it, to keep it open. `close()` doesn't ask.
+   */
+  beforeClose?: BsBeforeClose;
   /** Extra classes for the `<dialog>` element. */
   class?: string;
   /** Parent injector of the content. Defaults to the application's injector. */
@@ -57,6 +62,11 @@ export interface BsOverlayOptions {
 export interface BsDialogOptions extends BsOverlayOptions {
   /** Width of the dialog. Defaults to `'md'`. */
   size?: BsDialogSize;
+  /**
+   * `false` opens it inline, without a backdrop or focus trap, so the page stays
+   * interactive. Defaults to `true`.
+   */
+  modal?: boolean;
   /** Scrolls the body while the header and footer stay put. */
   scrollable?: boolean;
 }
@@ -84,7 +94,10 @@ export interface BsDialogContext<R = unknown> {
 export abstract class BsDialogRef<R = unknown> {
   /** Closes the dialog. `result` resolves with `value`. */
   abstract close(value?: R): void;
-  /** Closes the dialog without a value. `result` resolves with `undefined`. */
+  /**
+   * Closes the dialog without a value, unless `beforeClose` keeps it open. `result`
+   * resolves with `undefined`.
+   */
   abstract dismiss(): void;
   /**
    * Resolves once the dialog is hidden and removed, with the value passed to
@@ -106,11 +119,17 @@ class ComponentDialogRef extends BsDialogRef implements BsComponentDialogRef<unk
   componentInstance: unknown = null;
   readonly result: Promise<unknown>;
   private readonly hide: (value: unknown) => void;
+  private readonly requestDismiss: () => void;
 
-  constructor(result: Promise<unknown>, hide: (value: unknown) => void) {
+  constructor(
+    result: Promise<unknown>,
+    hide: (value: unknown) => void,
+    requestDismiss: () => void,
+  ) {
     super();
     this.result = result;
     this.hide = hide;
+    this.requestDismiss = requestDismiss;
   }
 
   close(value?: unknown): void {
@@ -118,7 +137,7 @@ class ComponentDialogRef extends BsDialogRef implements BsComponentDialogRef<unk
   }
 
   dismiss(): void {
-    this.hide(undefined);
+    this.requestDismiss();
   }
 }
 
@@ -141,6 +160,7 @@ class ComponentDialogRef extends BsDialogRef implements BsComponentDialogRef<unk
         [backdrop]="options().backdrop ?? true"
         [keyboard]="options().keyboard ?? true"
         [animation]="options().animation ?? true"
+        [beforeClose]="options().beforeClose ?? null"
         [attr.aria-labelledby]="labelledBy()"
         [attr.aria-label]="options().ariaLabel ?? null"
         (hidden)="hidden()">
@@ -150,11 +170,13 @@ class ComponentDialogRef extends BsDialogRef implements BsComponentDialogRef<unk
       <dialog
         bsDialog
         [class]="classes()"
+        [modal]="options().modal ?? true"
         [open]="open()"
         (openChange)="open.set($event)"
         [backdrop]="options().backdrop ?? true"
         [keyboard]="options().keyboard ?? true"
         [animation]="options().animation ?? true"
+        [beforeClose]="options().beforeClose ?? null"
         [attr.aria-labelledby]="labelledBy()"
         [attr.aria-label]="options().ariaLabel ?? null"
         (hidden)="hidden()">
@@ -212,7 +234,7 @@ export class BsDialogService {
   private readonly drawerConfig = inject(BS_DRAWER_CONFIG);
   private readonly openRefs = new Set<BsDialogRef>();
 
-  /** Opens a modal dialog with a component or template as its content. */
+  /** Opens a dialog with a component or template as its content. */
   open<C, R = unknown>(content: Type<C>, options?: BsDialogOptions): BsComponentDialogRef<C, R>;
   open<R = unknown>(
     content: TemplateRef<BsDialogContext<R>>,
@@ -235,10 +257,10 @@ export class BsDialogService {
     return this.create('drawer', content, options);
   }
 
-  /** Dismisses every open dialog and drawer. */
+  /** Closes every open dialog and drawer without a value, and without asking `beforeClose`. */
   dismissAll(): void {
     this.openRefs.forEach((ref) => {
-      ref.dismiss();
+      ref.close();
     });
   }
 
@@ -286,7 +308,14 @@ export class BsDialogService {
         remove();
       }
     };
-    const ref = new ComponentDialogRef(result, hide);
+    const dismiss = () => {
+      if (options.beforeClose && dialogElement?.open) {
+        instance.dialog().hide();
+      } else {
+        hide(undefined);
+      }
+    };
+    const ref = new ComponentDialogRef(result, hide, dismiss);
     this.openRefs.add(ref);
     instance.hidden = remove;
     const unregister = this.appRef.onDestroy(remove);

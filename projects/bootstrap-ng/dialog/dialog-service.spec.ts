@@ -179,4 +179,50 @@ describe('BsDialogService', () => {
     expect(await ref.result).toBeUndefined();
     expect(dialog()).toBeNull();
   });
+
+  it('asks `beforeClose` before dismissing, but not before closing with a value', async () => {
+    const beforeClose = vi.fn(() => false);
+    const ref = TestBed.inject(BsDialogService).open<ConfirmDialog, boolean>(ConfirmDialog, {
+      beforeClose,
+    });
+    await vi.waitFor(() => expect(dialog()!.open).toBe(true));
+    ref.dismiss();
+    dialog()!.querySelector<HTMLButtonElement>('.dismiss')!.click();
+    expect(beforeClose).toHaveBeenCalledTimes(2);
+    expect(dialog()!.open).toBe(true);
+
+    ref.close(true);
+    expect(await ref.result).toBe(true);
+    expect(beforeClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens inline with `modal: false`', async () => {
+    const ref = TestBed.inject(BsDialogService).open(ConfirmDialog, { modal: false });
+    await vi.waitFor(() => expect(dialog()!.open).toBe(true));
+    expect(dialog()!.matches(':modal')).toBe(false);
+    expect(document.documentElement.classList).not.toContain('dialog-open');
+    ref.dismiss();
+    expect(await ref.result).toBeUndefined();
+  });
+
+  it('asks an async `beforeClose` of a drawer, and closes it with `dismissAll()`', async () => {
+    const service = TestBed.inject(BsDialogService);
+    const beforeClose = vi.fn(() => Promise.resolve(false));
+    const ref = service.openDrawer(ConfirmDialog, { beforeClose });
+    await vi.waitFor(() => expect(dialog()!.open).toBe(true));
+    ref.dismiss();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(dialog()!.open).toBe(true);
+
+    beforeClose.mockResolvedValue(true);
+    ref.dismiss();
+    expect(await ref.result).toBeUndefined();
+
+    beforeClose.mockClear();
+    const other = service.openDrawer(ConfirmDialog, { beforeClose });
+    await vi.waitFor(() => expect(dialog()!.open).toBe(true));
+    service.dismissAll();
+    expect(await other.result).toBeUndefined();
+    expect(beforeClose).not.toHaveBeenCalled();
+  });
 });

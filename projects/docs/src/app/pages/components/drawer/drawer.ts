@@ -138,6 +138,13 @@ const PAGE: DocsPageData = {
           description: 'Slides the drawer in and out.',
         },
         {
+          name: 'beforeClose',
+          type: '(() => boolean | Promise<boolean>) | null',
+          default: 'null',
+          description:
+            'Asked before the drawer closes through Escape, the backdrop, a close button, hide() or toggle(). Return false, or a promise of it, to keep it open. Setting open closes it without asking.',
+        },
+        {
           name: 'id',
           type: 'string',
           default: 'generated',
@@ -164,6 +171,12 @@ const PAGE: DocsPageData = {
           name: 'dismissed',
           type: "'escape' | 'backdrop'",
           description: 'Emits when the user dismisses the drawer.',
+        },
+        {
+          name: 'closePrevented',
+          type: "'escape' | 'backdrop'",
+          description:
+            'Emits when the user tries to dismiss a modal drawer that stays open because of backdrop="static" or [keyboard]="false".',
         },
       ],
       methods: [

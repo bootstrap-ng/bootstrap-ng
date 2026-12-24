@@ -120,7 +120,7 @@ export class BsDrawer extends BsDialogBase {
     const onResize = () => {
       this.syncInline();
       if (this.element.open && getComputedStyle(this.element).position !== 'fixed') {
-        this.hide();
+        this.setOpen(false);
       }
     };
     view?.addEventListener('resize', onResize);

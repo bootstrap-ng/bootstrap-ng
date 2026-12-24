@@ -1,0 +1,24 @@
+<button type="button" bsButton theme="primary" (click)="dialog.show()">Edit name</button>
+
+<dialog
+  bsDialog
+  #dialog="bsDialog"
+  [beforeClose]="canClose"
+  (hidden)="reset()"
+  aria-labelledby="guard-dialog-title">
+  <div class="dialog-header">
+    <h2 class="dialog-title" id="guard-dialog-title">Edit name</h2>
+    <button type="button" bsCloseButton bsDialogClose></button>
+  </div>
+  <div class="dialog-body">
+    <input
+      bsFormControl
+      #input
+      aria-label="Name"
+      [value]="name()"
+      (input)="name.set(input.value)" />
+    @if (warning()) {
+      <p class="mt-3 mb-0" role="alert">You have unsaved changes. Close again to discard them.</p>
+    }
+  </div>
+</dialog>

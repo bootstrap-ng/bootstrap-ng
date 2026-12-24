@@ -1,9 +1,10 @@
-import { Component, signal } from '@angular/core';
+import { Component, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { userEvent } from 'vitest/browser';
 import { BsToaster } from 'bootstrap-ng/toast';
 import { BsDialog, BsDialogClose } from './dialog';
+import type { BsBeforeClose } from './dialog-base';
 
 @Component({
   imports: [BsDialog, BsDialogClose],
@@ -427,5 +428,163 @@ describe('BsDialog with a static open attribute', () => {
     expect(container()!.parentElement).toBe(document.body);
     ref.hide();
     await ref.afterHidden;
+  });
+});
+
+describe('BsDialog closing', () => {
+  @Component({
+    imports: [BsDialog, BsDialogClose],
+    template: `
+      <dialog
+        bsDialog
+        #d="bsDialog"
+        aria-label="Guarded"
+        [(open)]="open"
+        [backdrop]="backdrop()"
+        [keyboard]="keyboard()"
+        [beforeClose]="guard()"
+        (dismissed)="events.push('dismissed ' + $event)"
+        (closePrevented)="events.push('prevented ' + $event)">
+        <button type="button" bsDialogClose>Close</button>
+      </dialog>
+    `,
+  })
+  class GuardHost {
+    readonly open = signal(true);
+    readonly backdrop = signal<boolean | 'static'>(true);
+    readonly keyboard = signal(true);
+    readonly guard = signal<BsBeforeClose | null>(null);
+    readonly events: string[] = [];
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(GuardHost);
+    await fixture.whenStable();
+    const element: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    const dialog = fixture.debugElement.query(By.directive(BsDialog)).injector.get(BsDialog);
+    const cancel = () => element.dispatchEvent(new Event('cancel', { cancelable: true }));
+    return { fixture, host: fixture.componentInstance, element, dialog, cancel };
+  }
+
+  afterEach(() => document.documentElement.classList.remove('dialog-open'));
+
+  it('stays open while `beforeClose` returns false', async () => {
+    const { host, element, dialog, cancel } = await setup();
+    const guard = vi.fn(() => false);
+    host.guard.set(guard);
+    await vi.waitFor(() => expect(dialog.beforeClose()).toBe(guard));
+
+    element.querySelector('button')!.click();
+    element.click();
+    cancel();
+    dialog.hide();
+    dialog.toggle();
+    expect(guard).toHaveBeenCalledTimes(5);
+    expect(host.open()).toBe(true);
+    expect(host.events).toEqual([]);
+
+    guard.mockReturnValue(true);
+    cancel();
+    expect(host.open()).toBe(false);
+    expect(host.events).toEqual(['dismissed escape']);
+    dialog.toggle();
+    expect(host.open()).toBe(true);
+  });
+
+  it('keeps asking on repeated Escape presses', async () => {
+    const { fixture, host, element } = await setup();
+    const guard = vi.fn(() => false);
+    host.guard.set(guard);
+    await fixture.whenStable();
+    element.querySelector('button')!.focus();
+    for (let press = 0; press < 3; press++) {
+      // eslint-disable-next-line @angular-eslint/no-experimental -- real key presses, see above
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(guard).toHaveBeenCalledTimes(3);
+    expect(element.open).toBe(true);
+  });
+
+  it('waits for a promise from `beforeClose`, asking once', async () => {
+    const { fixture, host, element, dialog } = await setup();
+    let answer!: (close: boolean) => void;
+    const guard = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    host.guard.set(guard);
+    await fixture.whenStable();
+
+    dialog.hide();
+    dialog.hide();
+    expect(guard).toHaveBeenCalledTimes(1);
+    answer(false);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.open()).toBe(true);
+
+    element.click();
+    expect(guard).toHaveBeenCalledTimes(2);
+    expect(host.open()).toBe(true);
+    answer(true);
+    await vi.waitFor(() => expect(host.open()).toBe(false));
+    expect(host.events).toEqual(['dismissed backdrop']);
+  });
+
+  it('ignores a late answer after it was closed and opened again', async () => {
+    const { fixture, host, dialog } = await setup();
+    let answer!: (close: boolean) => void;
+    host.guard.set(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    await fixture.whenStable();
+    dialog.hide();
+
+    // Setting `open` closes it without asking.
+    host.open.set(false);
+    await fixture.whenStable();
+    host.open.set(true);
+    await fixture.whenStable();
+    answer(true);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.open()).toBe(true);
+  });
+
+  it('ignores a late answer after a form closed it and it was opened again', async () => {
+    const { fixture, host, element, dialog } = await setup();
+    let answer!: (close: boolean) => void;
+    host.guard.set(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    await fixture.whenStable();
+    dialog.hide();
+
+    // What `<form method="dialog">` does.
+    element.close();
+    await vi.waitFor(() => expect(host.open()).toBe(false));
+    dialog.show();
+    await fixture.whenStable();
+    answer(true);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.open()).toBe(true);
+  });
+
+  it('stays open and reports the error when `beforeClose` rejects', async () => {
+    const { fixture, host, dialog } = await setup();
+    const handleError = vi
+      .spyOn(TestBed.inject(ErrorHandler), 'handleError')
+      .mockReturnValue(undefined);
+    const error = new Error('Could not check');
+    const guard = vi.fn(() => Promise.reject<boolean>(error));
+    host.guard.set(guard);
+    await fixture.whenStable();
+    dialog.hide();
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledWith(error));
+    expect(host.open()).toBe(true);
+    dialog.hide();
+    expect(guard).toHaveBeenCalledTimes(2);
+  });
+
+  it('emits closePrevented when Escape or a static backdrop is blocked', async () => {
+    const { fixture, host, element, cancel } = await setup();
+    host.backdrop.set('static');
+    host.keyboard.set(false);
+    await fixture.whenStable();
+    element.click();
+    cancel();
+    expect(host.events).toEqual(['prevented backdrop', 'prevented escape']);
+    expect(host.open()).toBe(true);
   });
 });
