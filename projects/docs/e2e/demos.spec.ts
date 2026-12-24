@@ -740,3 +740,14 @@ test('a menu lines up with the parent of its toggle', async ({ page }) => {
   const group = await demo.getByRole('group', { name: 'Save' }).boundingBox();
   await expect.poll(async () => (await menu.boundingBox())?.x).toBeCloseTo(group!.x, 0);
 });
+
+test('a dialog asks before closing with unsaved changes', async ({ page }) => {
+  await page.goto('components/dialog/');
+  await example(page, 'before-close').getByRole('button', { name: 'Edit name' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit name' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Grace');
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByRole('alert')).toContainText('unsaved changes');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

@@ -22,6 +22,10 @@ import { DialogFullscreenExample } from './examples/fullscreen';
 import fullscreenHtml from './examples/fullscreen.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import fullscreenTs from './examples/fullscreen.ts' with { loader: 'text' };
+import { DialogGuardExample } from './examples/guard';
+import guardHtml from './examples/guard.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import guardTs from './examples/guard.ts' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Dialog',
@@ -52,6 +56,15 @@ const PAGE: DocsPageData = {
       example: DialogModelExample,
       html: modelHtml,
       ts: modelTs,
+    },
+    {
+      id: 'before-close',
+      title: 'Confirm before closing',
+      description:
+        'Set <code>beforeClose</code> to a function that returns <code>false</code>, or a promise of it, to keep the dialog open, for example while a form has unsaved changes. <code>BsDialogService</code> takes it as an option.',
+      example: DialogGuardExample,
+      html: guardHtml,
+      ts: guardTs,
     },
     {
       id: 'nonmodal',
@@ -125,6 +138,13 @@ const PAGE: DocsPageData = {
           default: 'true',
           description: 'Animates opening and closing.',
         },
+        {
+          name: 'beforeClose',
+          type: '(() => boolean | Promise<boolean>) | null',
+          default: 'null',
+          description:
+            'Asked before the dialog closes through Escape, the backdrop, a close button, hide() or toggle(). Return false, or a promise of it, to keep it open. Setting open closes it without asking.',
+        },
       ],
       outputs: [
         {
@@ -146,6 +166,12 @@ const PAGE: DocsPageData = {
           name: 'dismissed',
           type: "'escape' | 'backdrop'",
           description: 'Emits when the user dismisses the dialog.',
+        },
+        {
+          name: 'closePrevented',
+          type: "'escape' | 'backdrop'",
+          description:
+            'Emits when the user tries to dismiss a modal dialog that stays open because of backdrop="static" or [keyboard]="false".',
         },
       ],
       methods: [
@@ -184,18 +210,18 @@ const PAGE: DocsPageData = {
           name: 'open(content, options?)',
           type: 'BsDialogRef',
           description:
-            "Opens a modal dialog with a component or template. Options: inputs, size ('sm', 'md', 'lg', 'xl', '2xl' or 'fullscreen'), scrollable, backdrop, keyboard, animation, ariaLabelledBy, ariaLabel, class and injector. For a component, the ref also has componentInstance.",
+            "Opens a dialog with a component or template. Options: inputs, size ('sm', 'md', 'lg', 'xl', '2xl' or 'fullscreen'), scrollable, modal, beforeClose, backdrop, keyboard, animation, ariaLabelledBy, ariaLabel, class and injector. For a component, the ref also has componentInstance.",
         },
         {
           name: 'openDrawer(content, options?)',
           type: 'BsDialogRef',
           description:
-            'Opens a drawer. Takes the same options without size and scrollable, plus placement and scroll.',
+            'Opens a drawer. Takes the same options without size, scrollable and modal, plus placement and scroll.',
         },
         {
           name: 'dismissAll()',
           type: 'void',
-          description: 'Dismisses every dialog and drawer it opened.',
+          description: 'Closes every dialog and drawer it opened, without asking beforeClose.',
         },
       ],
     },
@@ -211,7 +237,8 @@ const PAGE: DocsPageData = {
         {
           name: 'dismiss()',
           type: 'void',
-          description: 'Closes the dialog. result resolves with undefined.',
+          description:
+            'Closes the dialog, unless beforeClose keeps it open. result resolves with undefined.',
         },
         {
           name: 'result',
