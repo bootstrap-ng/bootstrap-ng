@@ -464,3 +464,41 @@ describe('BsNavOverflow options', () => {
     expect(directive.overflowCount()).toBe(0);
   });
 });
+
+describe('BsNavOverflow icon and placement', () => {
+  @Component({
+    imports: [BsNavOverflow],
+    template: `
+      <ng-template #icon><i class="custom-icon"></i></ng-template>
+      <div
+        bsNavOverflow
+        style="position: fixed; top: 300px; left: 100px; width: 100px"
+        menuPlacement="top-start"
+        [moreIcon]="custom() ? icon : null">
+        <ul class="nav" style="display: flex">
+          <li class="nav-item" style="flex: none; width: 90px"><a href="#a">A</a></li>
+          <li class="nav-item" style="flex: none; width: 90px"><a href="#b">B</a></li>
+        </ul>
+      </div>
+    `,
+  })
+  class IconHost {
+    readonly custom = signal(true);
+  }
+
+  it('shows a custom icon and passes the placement to the menu', async () => {
+    const fixture = TestBed.createComponent(IconHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const more: HTMLElement = fixture.nativeElement.querySelector('.nav-overflow-item');
+    expect(more.querySelector('.nav-overflow-icon .custom-icon')).not.toBeNull();
+    expect(more.querySelector('svg')).toBeNull();
+    more.querySelector('button')!.click();
+    const menu = more.querySelector<HTMLElement>('.nav-overflow-menu')!;
+    await vi.waitFor(() => expect(menu.dataset['bsPlacement']).toBe('top-start'));
+
+    fixture.componentInstance.custom.set(false);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(more.querySelector('svg')).not.toBeNull());
+  });
+});

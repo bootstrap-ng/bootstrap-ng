@@ -77,6 +77,18 @@ const PAGE: DocsPageData = {
           description: 'Moves every link into the menu below this width.',
         },
         {
+          name: 'moreIcon',
+          type: 'TemplateRef | null',
+          default: 'null',
+          description: 'Template of the icon of the toggle, instead of three dots.',
+        },
+        {
+          name: 'menuPlacement',
+          type: 'BsResponsivePlacement',
+          default: "'bottom-end'",
+          description: 'Where the menu opens.',
+        },
+        {
           name: 'menuStrategy',
           type: "'absolute' | 'fixed'",
           default: "'absolute'",

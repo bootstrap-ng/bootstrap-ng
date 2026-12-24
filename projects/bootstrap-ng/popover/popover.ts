@@ -39,7 +39,7 @@ export class BsPopover extends BsFloatingTip {
 
   protected readonly name = 'popover';
   protected readonly defaultTrigger = 'click';
-  protected readonly offset = 8;
+  protected readonly defaultOffset = 8;
 
   protected injectConfig(): Partial<BsTipConfig> {
     return inject(BS_POPOVER_CONFIG);

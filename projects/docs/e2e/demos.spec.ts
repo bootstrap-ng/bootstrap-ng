@@ -721,3 +721,13 @@ test('table columns resize with the keyboard and move with buttons', async ({ pa
   await demo.getByRole('checkbox', { name: 'Show Department' }).check();
   await expect(demo.getByRole('columnheader', { name: 'Department' })).toBeVisible();
 });
+
+test('a menu lines up with the parent of its toggle', async ({ page }) => {
+  await page.goto('components/menu/');
+  const demo = example(page, 'reference');
+  await demo.getByRole('button', { name: 'More' }).click();
+  const menu = demo.locator('.menu');
+  await expect(menu).toBeVisible();
+  const group = await demo.getByRole('group', { name: 'Save' }).boundingBox();
+  await expect.poll(async () => (await menu.boundingBox())?.x).toBeCloseTo(group!.x, 0);
+});

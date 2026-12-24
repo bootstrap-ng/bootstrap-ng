@@ -20,15 +20,24 @@ import {
 import {
   adjacentTabbable,
   autoPosition,
+  BsBoundary,
+  BsOffset,
+  BsPlacement,
   BsResponsivePlacement,
+  parseOffset,
   replaceDescribedBy,
+  resolveContainer,
   tabbables,
   uniqueId,
+  updatePosition,
   waitForTransition,
 } from 'bootstrap-ng/util';
 
 /** Content of a tooltip or popover: plain text, or a template for rich content. */
 export type BsTipContent = string | TemplateRef<unknown> | null | undefined;
+
+/** Delay of a tooltip or popover in milliseconds: one number, or one for each direction. */
+export type BsTipDelay = number | { show?: number; hide?: number };
 
 /**
  * Defaults for the inputs of tooltips or popovers, set with `provideBsTooltipConfig()` or
@@ -45,11 +54,23 @@ export interface BsTipConfig {
    * to only open it with `show()`.
    */
   trigger: string | null;
-  /** Delay in milliseconds before showing and hiding. */
-  delay: number;
+  /** Delay in milliseconds before showing and hiding, or one for each. */
+  delay: BsTipDelay;
+  /** Distance from the trigger in pixels, `[skidding, distance]`, or a function returning them. */
+  offset: BsOffset;
+  /** Placements to try, in order, when there is no room for `placement`. */
+  fallbackPlacements: BsPlacement[];
+  /** What the tip has to stay inside of: `'clippingParents'` or an element. */
+  boundary: BsBoundary;
+  /** Where the tip is attached: `true` or `'body'`, a CSS selector or an element. */
+  container: boolean | string | HTMLElement;
+  /** Classes added to the tip. */
+  customClass: string;
   /** Fades the tip in and out. */
   animation: boolean;
 }
+
+const FALLBACK_PLACEMENTS: BsPlacement[] = ['top', 'right', 'bottom', 'left'];
 
 type TriggerKind = 'hover' | 'focus' | 'click';
 
@@ -88,8 +109,33 @@ export abstract class BsFloatingTip implements OnDestroy {
    * to only open it with `show()`.
    */
   readonly trigger = input<string | null>(this.config.trigger ?? null);
-  /** Delay in milliseconds before showing and hiding. */
-  readonly delay = input(this.config.delay ?? 0, { transform: numberAttribute });
+  /** Delay in milliseconds before showing and hiding, or `{ show, hide }` for one each. */
+  readonly delay = input<BsTipDelay, BsTipDelay | string>(this.config.delay ?? 0, {
+    transform: (value) => (typeof value === 'string' ? numberAttribute(value, 0) : value),
+  });
+  /**
+   * Distance from the trigger in pixels, `[skidding, distance]` to also move it along the
+   * trigger, or a function that returns either. Takes `offset="0,8"` as an attribute too.
+   * `null` is Bootstrap's default: 6 for tooltips and 8 for popovers.
+   */
+  readonly offset = input<BsOffset | null, BsOffset | string | null>(this.config.offset ?? null, {
+    transform: (value) => (value === null ? null : parseOffset(value)),
+  });
+  /** Placements to try, in order, when there is no room for `placement`. */
+  readonly fallbackPlacements = input<BsPlacement[]>(
+    this.config.fallbackPlacements ?? FALLBACK_PLACEMENTS,
+  );
+  /** What the tip has to stay inside of: `'clippingParents'` or an element. */
+  readonly boundary = input<BsBoundary>(this.config.boundary ?? 'clippingParents');
+  /**
+   * Where the tip is attached: `true` or `'body'` for the end of `<body>`, or a CSS
+   * selector or element. With `false` it is the open dialog around the trigger, or `<body>`.
+   */
+  readonly container = input<boolean | string | HTMLElement>(this.config.container ?? false);
+  /** Classes added to the tip, separated by spaces. */
+  readonly customClass = input(this.config.customClass ?? '');
+  /** Keeps the tip hidden, and hides it if it is shown. */
+  readonly disabled = input(false, { transform: booleanAttribute });
   /** Fades the tip in and out. */
   readonly animation = input(this.config.animation ?? true, { transform: booleanAttribute });
 
@@ -109,8 +155,8 @@ export abstract class BsFloatingTip implements OnDestroy {
   /** `tooltip` or `popover`: the prefix of Bootstrap's classes. */
   protected abstract readonly name: 'tooltip' | 'popover';
   protected abstract readonly defaultTrigger: string;
-  /** Distance from the trigger, in pixels. */
-  protected abstract readonly offset: number;
+  /** Default distance from the trigger, in pixels. */
+  protected abstract readonly defaultOffset: number;
   /** Reads the content inputs. Called in a reactive context to re-render on change. */
   protected abstract readContent(): unknown;
   /** Whether there is anything to show. */
@@ -122,6 +168,7 @@ export abstract class BsFloatingTip implements OnDestroy {
 
   private tip: HTMLElement | null = null;
   private tipIdValue?: string;
+  private appliedClasses: string[] = [];
   private views: EmbeddedViewRef<unknown>[] = [];
   private stopPositioning: (() => void) | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +242,24 @@ export abstract class BsFloatingTip implements OnDestroy {
         }
       });
     });
+    effect(() => {
+      this.customClass();
+      if (this.tip) {
+        this.applyCustomClass(this.tip);
+      }
+    });
+    effect(() => {
+      if (this.disabled()) {
+        untracked(() => void this.hide());
+      }
+    });
+  }
+
+  /** Positions the tip again, for example after its content or the page around it changed. */
+  async update(): Promise<void> {
+    if (this.tip) {
+      await updatePosition(this.tip);
+    }
   }
 
   /** Id of the tip element, referenced by `aria-describedby` on the trigger. */
@@ -206,7 +271,7 @@ export abstract class BsFloatingTip implements OnDestroy {
   /** Shows the tip. */
   async show(): Promise<void> {
     this.clearTimer();
-    if (this.isOpen() || !this.hasContent()) {
+    if (this.isOpen() || this.disabled() || !this.hasContent()) {
       return;
     }
     this.openState.set(true);
@@ -285,6 +350,9 @@ export abstract class BsFloatingTip implements OnDestroy {
       return;
     }
     if (entering) {
+      if (this.disabled()) {
+        return;
+      }
       this.activeTriggers.add(kind);
       this.enter();
     } else {
@@ -313,7 +381,7 @@ export abstract class BsFloatingTip implements OnDestroy {
   }
 
   protected onClick(): void {
-    if (!this.triggers().includes('click')) {
+    if (!this.triggers().includes('click') || this.disabled()) {
       return;
     }
     if (this.isOpen() && this.activeTriggers.has('click')) {
@@ -332,8 +400,9 @@ export abstract class BsFloatingTip implements OnDestroy {
 
   private enter(): void {
     this.clearTimer();
-    if (this.delay()) {
-      this.timer = setTimeout(() => this.show(), this.delay());
+    const delay = this.delayOf('show');
+    if (delay) {
+      this.timer = setTimeout(() => this.show(), delay);
     } else {
       void this.show();
     }
@@ -341,12 +410,27 @@ export abstract class BsFloatingTip implements OnDestroy {
 
   private leave(hover: boolean): void {
     this.clearTimer();
-    const delay = hover ? Math.max(this.delay(), HOVER_HIDE_GRACE) : this.delay();
+    const hideDelay = this.delayOf('hide');
+    const delay = hover ? Math.max(hideDelay, HOVER_HIDE_GRACE) : hideDelay;
     if (delay) {
       this.timer = setTimeout(() => this.hide(), delay);
     } else {
       void this.hide();
     }
+  }
+
+  private delayOf(direction: 'show' | 'hide'): number {
+    const delay = this.delay();
+    return typeof delay === 'number' ? delay : (delay[direction] ?? 0);
+  }
+
+  private applyCustomClass(tip: HTMLElement): void {
+    tip.classList.remove(...this.appliedClasses);
+    // Leave out the tip's own classes, which a later change would remove.
+    this.appliedClasses = this.customClass()
+      .split(/\s+/)
+      .filter((name) => name && !tip.classList.contains(name));
+    tip.classList.add(...this.appliedClasses);
   }
 
   private removeDocumentListeners(): void {
@@ -367,6 +451,8 @@ export abstract class BsFloatingTip implements OnDestroy {
     if (!this.animation()) {
       tip.classList.add(`${this.name}-instant`);
     }
+    this.appliedClasses = [];
+    this.applyCustomClass(tip);
     tip.id = this.tipId;
     tip.setAttribute('role', 'tooltip');
     // Keep a hover-triggered tip open while the pointer is over it (WCAG 1.4.13).
@@ -385,15 +471,19 @@ export abstract class BsFloatingTip implements OnDestroy {
     });
     this.fillTip(tip);
 
-    const container = this.element.closest('dialog[open]') ?? this.document.body;
+    const container =
+      resolveContainer(this.container(), this.document) ??
+      this.element.closest('dialog[open]') ??
+      this.document.body;
     container.append(tip);
     this.tip = tip;
 
     this.stopPositioning = autoPosition(this.element, tip, () => ({
       placement: this.placement(),
       defaultPlacement: 'top',
-      offset: this.offset,
-      fallbackPlacements: ['top', 'right', 'bottom', 'left'],
+      offset: this.offset() ?? this.defaultOffset,
+      boundary: this.boundary(),
+      fallbackPlacements: this.fallbackPlacements(),
       arrow: tip.querySelector<HTMLElement>(`.${this.name}-arrow`),
       // A trigger that is hidden while the tip is open, such as an item of a menu that
       // just closed, leaves nothing to point at.

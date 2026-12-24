@@ -283,6 +283,8 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
   readonly openOnFocus = input(this.config.openOnFocus ?? true, { transform: booleanAttribute });
   /** Where the calendar opens. */
   readonly placement = input<BsResponsivePlacement>(this.config.placement ?? 'bottom-start');
+  /** Element to open the calendar next to, instead of the input or button. */
+  readonly positionElement = input<HTMLElement | null>(null);
   /** Accessible name of the calendar popup. */
   readonly calendarLabel = input(this.config.calendarLabel ?? 'Choose date');
   /**
@@ -810,7 +812,11 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
       () => host.removeEventListener('focusout', onFocusout),
       () => this.document.removeEventListener('pointerdown', onDocumentPointerdown, true),
       () => this.document.removeEventListener('click', onDocumentClick, true),
-      autoPosition(reference, host, () => ({ placement: this.placement(), offset: 4 })),
+      autoPosition(this.positionElement() ?? reference, host, () => ({
+        opener: reference,
+        placement: this.placement(),
+        offset: 4,
+      })),
     ];
 
     // Bootstrap's CSS fades and scales the popup in when it is added.

@@ -1198,3 +1198,25 @@ describe('BsDatepicker Bootstrap 6 options', () => {
     expect(day('2026-06-15').classList).toContain('fg-danger');
   });
 });
+
+describe('BsDatepicker positionElement', () => {
+  @Component({
+    imports: [BsDatepicker],
+    template: `
+      <div #box class="box" style="position: fixed; top: 40px; left: 30px; padding-left: 100px">
+        <input type="text" aria-label="Date" bsDatepicker [positionElement]="box" />
+      </div>
+    `,
+  })
+  class PositionHost {}
+
+  it('opens next to that element', async () => {
+    const fixture = TestBed.createComponent(PositionHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    fixture.debugElement.query(By.directive(BsDatepicker)).injector.get(BsDatepicker).show();
+    await fixture.whenStable();
+    const popup: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
+    await vi.waitFor(() => expect(popup.getBoundingClientRect().left).toBeCloseTo(30, 0));
+  });
+});

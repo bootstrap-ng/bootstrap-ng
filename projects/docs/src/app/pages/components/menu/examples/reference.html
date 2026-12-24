@@ -1,0 +1,8 @@
+<div bsButtonGroup role="group" aria-label="Save">
+  <button type="button" bsButton theme="primary">Save changes</button>
+  <button type="button" bsButton theme="primary" [bsMenuToggle]="menu">More</button>
+</div>
+<div bsMenu #menu="bsMenu" reference="parent">
+  <button type="button" class="menu-item">Save as draft</button>
+  <button type="button" class="menu-item">Save a copy</button>
+</div>

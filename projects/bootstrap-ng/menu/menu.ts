@@ -20,33 +20,37 @@ import {
   autoPosition,
   containsFloating,
   BsResponsivePlacement,
+  BsBoundary,
+  BsOffset,
   BsPositionStrategy,
+  BsVirtualElement,
   configToken,
+  parseOffset,
   provideConfig,
+  resolveContainer,
   tabbables,
   uniqueId,
+  updatePosition,
   waitForTransition,
 } from 'bootstrap-ng/util';
 
 const ITEM_SELECTOR = '.menu-item:not(.disabled):not(:disabled)';
 
 /**
- * How far the menu sits from its toggle: a distance in pixels, or `[skidding, distance]`
- * like Bootstrap's `offset`, where skidding moves it along the toggle.
+ * How far the menu sits from its toggle: a distance in pixels, `[skidding, distance]`
+ * like Bootstrap's `offset`, where skidding moves it along the toggle, or a function that
+ * returns either.
  */
-export type BsMenuOffset = number | readonly [skidding: number, distance: number];
+export type BsMenuOffset = BsOffset;
+
+/**
+ * What a menu is placed next to: its toggle, the toggle's parent, another element, or a
+ * virtual element, such as `{ getBoundingClientRect: () => new DOMRect(x, y) }`.
+ */
+export type BsMenuReference = 'toggle' | 'parent' | HTMLElement | BsVirtualElement;
 
 /** What opens a submenu: `'click'` (and keyboard), `'hover'` (and keyboard), or `'both'`. */
 export type BsSubmenuTrigger = 'click' | 'hover' | 'both';
-
-/** Parses `offset="0,8"` and `offset="8"` attributes into a `BsMenuOffset`. */
-function parseOffset(value: BsMenuOffset | string): BsMenuOffset {
-  if (typeof value !== 'string') {
-    return value;
-  }
-  const [first = 0, second] = value.split(',').map((part) => Number.parseFloat(part) || 0);
-  return second === undefined ? first : [first, second];
-}
 
 /** Keys other than Escape with Alt, Ctrl or Cmd, such as Alt+Left (Back), left to the browser. */
 function isShortcut(event: KeyboardEvent): boolean {
@@ -76,8 +80,12 @@ export interface BsMenuConfig {
    * `'outside'` clicks outside it, `false` none (use the toggle, Escape or `hide()`).
    */
   autoClose: boolean | 'inside' | 'outside';
-  /** How far the menu sits from its toggle: pixels, or `[skidding, distance]`. */
+  /** How far the menu sits from its toggle: pixels, `[skidding, distance]`, or a function. */
   offset: BsMenuOffset;
+  /** What the menu has to stay inside of: `'clippingParents'` or an element. */
+  boundary: BsBoundary;
+  /** `'static'` leaves the position to CSS. */
+  display: 'dynamic' | 'static';
   /**
    * Where the menu is attached while it is open: `false` leaves it in place, `true` or
    * `'body'` moves it to the end of `<body>`, and a CSS selector or element moves it there.
@@ -126,6 +134,7 @@ export function provideBsMenuConfig(config: Partial<BsMenuConfig>): Provider {
     class: 'menu',
     '[class.show]': 'isOpen()',
     '[id]': 'id()',
+    '[attr.data-bs-display]': 'display() === "static" ? "static" : null',
     '(keydown)': 'onKeydown($event)',
   },
 })
@@ -155,12 +164,21 @@ export class BsMenu implements OnDestroy {
    */
   readonly autoClose = input<boolean | 'inside' | 'outside'>(this.config.autoClose ?? true);
   /**
-   * How far the menu sits from its toggle: a distance in pixels, or `[skidding, distance]`
-   * where skidding moves it along the toggle. Takes `offset="0,8"` as an attribute too.
+   * How far the menu sits from its toggle: a distance in pixels, `[skidding, distance]`
+   * where skidding moves it along the toggle, or a function that returns either. Takes `offset="0,8"` as an attribute too.
    */
   readonly offset = input<BsMenuOffset, BsMenuOffset | string>(this.config.offset ?? 2, {
     transform: parseOffset,
   });
+  /** What the menu and its submenus have to stay inside of: `'clippingParents'` or an element. */
+  readonly boundary = input<BsBoundary>(this.config.boundary ?? 'clippingParents');
+  /**
+   * What the menu is placed next to: its `'toggle'`, the toggle's `'parent'`, such as a
+   * split button's group, another element, or an object with `getBoundingClientRect()`.
+   */
+  readonly reference = input<BsMenuReference>('toggle');
+  /** `'static'` leaves the position to CSS, for example with `.position-static`. */
+  readonly display = input<'dynamic' | 'static'>(this.config.display ?? 'dynamic');
   /**
    * Where the menu is attached while it is open, so an ancestor with `overflow: hidden`
    * can't clip it: `true` or `'body'` for the end of `<body>`, or a CSS selector or element.
@@ -309,6 +327,17 @@ export class BsMenu implements OnDestroy {
     this.setOpen(!this.isOpen());
   }
 
+  /** Positions the menu again, for example after its content or `reference` changed. */
+  update(): Promise<void> {
+    if (this.stopPositioning) {
+      // Start over, as the element or point to follow is fixed for as long as it runs.
+      this.stopPositioning();
+      this.stopPositioning = undefined;
+      this.startPositioning();
+    }
+    return updatePosition(this.element);
+  }
+
   /** @internal Called by `bsMenuToggle`. */
   registerToggle(element: HTMLElement | null): void {
     this.toggleElement = element;
@@ -411,40 +440,58 @@ export class BsMenu implements OnDestroy {
   }
 
   private startPositioning(): void {
-    if (!this.toggleElement || this.stopPositioning) {
+    const toggle = this.toggleElement;
+    if (!toggle || this.stopPositioning || this.display() === 'static') {
       return;
     }
-    this.stopPositioning = autoPosition(this.toggleElement, this.element, () => {
-      const offset = this.offset();
-      return {
-        placement: this.placement(),
-        offset: typeof offset === 'number' ? offset : { crossAxis: offset[0], mainAxis: offset[1] },
-        strategy: this.strategy(),
-        // A scrolling menu would clip its submenus, so menus with submenus keep their height.
-        fitHeight: !this.element.querySelector('.submenu'),
-        matchWidth: this.matchWidth,
-        // A moved menu would stay on screen when its toggle is hidden.
-        onReferenceHidden: () => {
-          if (this.placeholder) {
-            this.hide();
-          }
-        },
-      };
+    const reference = this.reference();
+    const target =
+      reference === 'toggle'
+        ? toggle
+        : reference === 'parent'
+          ? (toggle.parentElement ?? toggle)
+          : reference;
+    const stop = autoPosition(target, this.element, () => ({
+      opener: toggle,
+      placement: this.placement(),
+      offset: this.offset(),
+      boundary: this.boundary(),
+      strategy: this.strategy(),
+      // A scrolling menu would clip its submenus, so menus with submenus keep their height.
+      fitHeight: !this.element.querySelector('.submenu'),
+      matchWidth: this.matchWidth,
+      // A moved menu would stay on screen when its toggle is hidden.
+      onReferenceHidden: () => {
+        if (this.placeholder) {
+          this.hide();
+        }
+      },
+    }));
+    const stopWatching = target === toggle ? undefined : this.hideWith(toggle);
+    this.stopPositioning = () => {
+      stop();
+      stopWatching?.();
+    };
+  }
+
+  /** Closes a moved menu when its toggle is hidden while the element it is next to is not. */
+  private hideWith(toggle: HTMLElement): () => void {
+    let visible = false;
+    const observer = new ResizeObserver(() => {
+      if (toggle.getClientRects().length > 0) {
+        visible = true;
+      } else if (visible && this.placeholder) {
+        this.hide();
+      }
     });
+    observer.observe(toggle);
+    return () => {
+      observer.disconnect();
+    };
   }
 
   private containerElement(): HTMLElement | null {
-    const container = this.container();
-    // Static attributes arrive as strings: `container`, `container="true"`, `container="false"`.
-    if (container === false || container === 'false') {
-      return null;
-    }
-    if (container === true || container === '' || container === 'true' || container === 'body') {
-      return this.document.body;
-    }
-    return typeof container === 'string'
-      ? this.document.querySelector<HTMLElement>(container)
-      : container;
+    return resolveContainer(this.container(), this.document);
   }
 
   private moveToContainer(): void {
@@ -666,6 +713,7 @@ export class BsSubmenu implements OnDestroy {
       this.stopPositioning = autoPosition(this.element, menu, () => ({
         placement: 'end-start',
         offset: 0,
+        boundary: this.rootMenu?.boundary() ?? 'clippingParents',
         fallbackPlacements: ['start-start', 'end-end', 'start-end'],
         // On a narrow screen with no room on either side, overlap the parent menu
         // rather than run off the screen.

@@ -86,9 +86,47 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'delay',
-          type: 'number',
+          type: 'number | { show, hide }',
           default: '0',
-          description: 'Milliseconds before showing and hiding.',
+          description: 'Milliseconds before showing and hiding, or one for each.',
+        },
+        {
+          name: 'offset',
+          type: 'number | [skidding, distance] | function | null',
+          default: '8',
+          description:
+            "Distance from the trigger in pixels, [skidding, distance] to also move it along the trigger, or a function that gets { placement, reference, floating } and returns either. Takes '0,8' as an attribute.",
+        },
+        {
+          name: 'fallbackPlacements',
+          type: 'BsPlacement[]',
+          default: "['top', 'right', 'bottom', 'left']",
+          description: 'Placements to try, in order, when there is no room.',
+        },
+        {
+          name: 'boundary',
+          type: "'clippingParents' | HTMLElement",
+          default: "'clippingParents'",
+          description: 'What the tip has to stay inside of.',
+        },
+        {
+          name: 'container',
+          type: 'boolean | string | HTMLElement',
+          default: 'false',
+          description:
+            "Where the tip is attached: true or 'body', a CSS selector or an element. false is the open dialog around the trigger, or the body.",
+        },
+        {
+          name: 'customClass',
+          type: 'string',
+          default: "''",
+          description: 'Classes added to the tip.',
+        },
+        {
+          name: 'disabled',
+          type: 'boolean',
+          default: 'false',
+          description: 'Keeps the tip hidden.',
         },
         {
           name: 'animation',
@@ -105,6 +143,11 @@ const PAGE: DocsPageData = {
         { name: 'show()', type: 'Promise<void>', description: 'Shows the tip.' },
         { name: 'hide()', type: 'Promise<void>', description: 'Hides the tip.' },
         { name: 'toggle()', type: 'Promise<void>', description: 'Toggles the tip.' },
+        {
+          name: 'update()',
+          type: 'Promise<void>',
+          description: 'Positions the tip again.',
+        },
         { name: 'isOpen', type: 'Signal<boolean>', description: 'Whether the tip is shown.' },
       ],
     },

@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BsFormControl, BsFormField, BsFormText } from 'bootstrap-ng/forms';
+import type { BsOffset, BsOffsetFunction } from 'bootstrap-ng/util';
+import type { BsTipDelay } from './floating-tip';
 import { BsTooltip } from './tooltip';
 
 @Component({
@@ -274,5 +276,138 @@ describe('BsTooltip', () => {
       fixture.destroy();
       expect(tooltip()).toBeNull();
     });
+  });
+});
+
+describe('BsTooltip options', () => {
+  @Component({
+    imports: [BsTooltip],
+    template: `
+      <div #box class="box" style="position: fixed; inset: 0; padding: 200px">
+        <button
+          type="button"
+          #tip="bsTooltip"
+          bsTooltip="Tip"
+          trigger="click"
+          [animation]="false"
+          [offset]="offset()"
+          [customClass]="customClass()"
+          [disabled]="disabled()"
+          [delay]="delay()"
+          [container]="container() ? box : false"
+          [boundary]="boundary() ?? 'clippingParents'"
+          [fallbackPlacements]="['bottom']">
+          Trigger
+        </button>
+      </div>
+    `,
+  })
+  class OptionsHost {
+    readonly offset = signal<BsOffset | null>(null);
+    readonly customClass = signal('one two');
+    readonly disabled = signal(false);
+    readonly delay = signal<BsTipDelay>(0);
+    readonly container = signal(false);
+    readonly boundary = signal<HTMLElement | null>(null);
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(OptionsHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    const directive = fixture.debugElement.query(By.directive(BsTooltip)).injector.get(BsTooltip);
+    const tip = () => document.querySelector<HTMLElement>('.tooltip');
+    const gap = () => trigger.getBoundingClientRect().top - tip()!.getBoundingClientRect().bottom;
+    return { fixture, host: fixture.componentInstance, trigger, directive, tip, gap };
+  }
+
+  it('takes an offset as a number, a pair or a function, and updates on request', async () => {
+    const { fixture, host, trigger, directive, tip, gap } = await setup();
+    await directive.show();
+    await vi.waitFor(() => expect(gap()).toBeCloseTo(6, 0));
+
+    // Without Bootstrap's CSS the tip only shrinks to its text once it has been positioned.
+    await directive.update();
+    const left = tip()!.getBoundingClientRect().left;
+    host.offset.set([10, 20]);
+    await fixture.whenStable();
+    await directive.update();
+    expect(gap()).toBeCloseTo(20, 0);
+    expect(tip()!.getBoundingClientRect().left - left).toBeCloseTo(10, 0);
+
+    const offset = vi.fn<BsOffsetFunction>(({ reference }) => reference.height);
+    host.offset.set(offset);
+    await fixture.whenStable();
+    await directive.update();
+    expect(gap()).toBeCloseTo(trigger.offsetHeight, 0);
+    expect(offset.mock.calls[0]?.[0].placement).toBe('top');
+
+    await directive.hide();
+    await expect(directive.update()).resolves.toBeUndefined();
+  });
+
+  it('adds custom classes and changes them while open', async () => {
+    const { fixture, host, directive, tip } = await setup();
+    await directive.show();
+    expect(tip()!.className).toBe('tooltip bs-tooltip-auto tooltip-instant one two show');
+    host.customClass.set('tooltip three');
+    await fixture.whenStable();
+    expect([...tip()!.classList].sort()).toEqual(
+      ['bs-tooltip-auto', 'show', 'three', 'tooltip', 'tooltip-instant'].sort(),
+    );
+    host.customClass.set('');
+    await fixture.whenStable();
+    expect(tip()!.classList).toContain('tooltip');
+  });
+
+  it('closes and stays closed while disabled', async () => {
+    const { fixture, host, trigger, directive, tip } = await setup();
+    trigger.click();
+    await vi.waitFor(() => expect(tip()).not.toBeNull());
+    host.disabled.set(true);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(tip()).toBeNull());
+    trigger.click();
+    await directive.show();
+    expect(directive.isOpen()).toBe(false);
+    host.disabled.set(false);
+    await fixture.whenStable();
+    trigger.click();
+    expect(directive.isOpen()).toBe(true);
+  });
+
+  it('delays showing and hiding separately', async () => {
+    const { fixture, host, trigger, directive } = await setup();
+    host.delay.set({ show: 100 });
+    await fixture.whenStable();
+    trigger.click();
+    expect(directive.isOpen()).toBe(false);
+    await vi.waitFor(() => expect(directive.isOpen()).toBe(true));
+    trigger.click();
+    expect(directive.isOpen()).toBe(false);
+  });
+
+  it('is attached to its container', async () => {
+    const { fixture, host, directive, tip } = await setup();
+    host.container.set(true);
+    await fixture.whenStable();
+    await directive.show();
+    expect(tip()!.parentElement!.className).toBe('box');
+  });
+
+  it('flips to a fallback placement when the boundary has no room', async () => {
+    const { fixture, host, trigger, directive, tip } = await setup();
+    await directive.show();
+    await vi.waitFor(() => expect(tip()!.dataset['bsPlacement']).toBe('top'));
+    const boundary = document.createElement('div');
+    const top = trigger.getBoundingClientRect().top;
+    boundary.style.cssText = `position: fixed; inset: ${top}px 0 0 0`;
+    document.body.append(boundary);
+    host.boundary.set(boundary);
+    await fixture.whenStable();
+    await directive.update();
+    expect(tip()!.dataset['bsPlacement']).toBe('bottom');
+    boundary.remove();
   });
 });

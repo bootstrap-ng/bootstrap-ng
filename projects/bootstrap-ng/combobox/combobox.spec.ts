@@ -448,3 +448,65 @@ describe('BsCombobox keyboard and options', () => {
     expect(toggle.classList).not.toContain('form-control-sm');
   });
 });
+
+describe('BsCombobox maxItems', () => {
+  @Component({
+    imports: [BsCombobox, BsComboboxMenu, BsComboboxOption],
+    template: `
+      <button
+        bsCombobox
+        multiple
+        [maxItems]="max()"
+        aria-label="Skills"
+        [menu]="menu"
+        [(value)]="skills"></button>
+      <div bsComboboxMenu #menu="bsComboboxMenu" offset="0,10">
+        @for (skill of ['a', 'b', 'c']; track skill) {
+          <button bsComboboxOption [value]="skill">{{ skill }}</button>
+        }
+      </div>
+    `,
+  })
+  class MaxHost {
+    readonly skills = signal<string[] | null>(['a']);
+    readonly max = signal(2);
+  }
+
+  it('disables the other options once it is full', async () => {
+    const fixture = TestBed.createComponent(MaxHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const { skills } = fixture.componentInstance;
+    const options: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[bsComboboxOption]'),
+    ];
+    const combobox = fixture.debugElement.children[0]?.injector.get(BsCombobox);
+    expect(options.map((option) => option.disabled)).toEqual([false, false, false]);
+
+    options[1]?.click();
+    await fixture.whenStable();
+    expect(skills()).toEqual(['a', 'b']);
+    expect(options.map((option) => option.disabled)).toEqual([false, false, true]);
+    combobox?.select('c');
+    expect(skills()).toEqual(['a', 'b']);
+
+    options[0]?.click();
+    await fixture.whenStable();
+    expect(skills()).toEqual(['b']);
+    expect(options[2]?.disabled).toBe(false);
+  });
+
+  it('counts an empty value as none selected', async () => {
+    const fixture = TestBed.createComponent(MaxHost);
+    fixture.componentInstance.skills.set(null);
+    fixture.componentInstance.max.set(0);
+    await fixture.whenStable();
+    const option = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[bsComboboxOption]',
+    );
+    expect(option!.disabled).toBe(true);
+    fixture.componentInstance.max.set(1);
+    await fixture.whenStable();
+    expect(option!.disabled).toBe(false);
+  });
+});

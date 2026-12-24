@@ -16,6 +16,8 @@ import submenuTriggerHtml from './examples/submenu-trigger.html' with { loader: 
 import submenuTriggerTs from './examples/submenu-trigger.ts' with { loader: 'text' };
 import { MenuResponsiveExample } from './examples/responsive';
 import responsiveHtml from './examples/responsive.html' with { loader: 'text' };
+import { MenuReferenceExample } from './examples/reference';
+import referenceHtml from './examples/reference.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Menu',
@@ -61,6 +63,14 @@ const PAGE: DocsPageData = {
         'A menu inside an element with <code>overflow: hidden</code> is cut off at its edge. Set <code>container="body"</code> to move the menu to the end of <code>&lt;body&gt;</code> while it is open, or pass a CSS selector or element; it returns to its place once it has closed. <code>offset</code> sets the distance from the toggle in pixels, or <code>[skidding, distance]</code> (<code>offset="16,12"</code> as an attribute) to also move it along the toggle.',
       example: MenuContainerExample,
       html: containerHtml,
+    },
+    {
+      id: 'reference',
+      title: 'Position reference',
+      description:
+        'Set <code>reference="parent"</code> to place the menu next to the parent of its toggle, such as the whole group of a split button. It also takes an element, or an object with <code>getBoundingClientRect()</code>, for example to open at the pointer.',
+      example: MenuReferenceExample,
+      html: referenceHtml,
     },
     {
       id: 'submenus',
@@ -112,10 +122,29 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'offset',
-          type: 'number | [skidding, distance]',
+          type: 'number | [skidding, distance] | function',
           default: '2',
           description:
-            "Distance from the toggle in pixels, or [skidding, distance] to also move it along the toggle. Takes '16,12' as an attribute.",
+            "Distance from the toggle in pixels, or [skidding, distance] to also move it along the toggle, or a function that returns either. Takes '16,12' as an attribute.",
+        },
+        {
+          name: 'boundary',
+          type: "'clippingParents' | HTMLElement",
+          default: "'clippingParents'",
+          description: 'What the menu and its submenus have to stay inside of.',
+        },
+        {
+          name: 'reference',
+          type: "'toggle' | 'parent' | HTMLElement | BsVirtualElement",
+          default: "'toggle'",
+          description:
+            "What the menu is placed next to: its toggle, the toggle's parent, an element, or an object with getBoundingClientRect().",
+        },
+        {
+          name: 'display',
+          type: "'dynamic' | 'static'",
+          default: "'dynamic'",
+          description: "'static' leaves the position to CSS.",
         },
         {
           name: 'container',
@@ -160,6 +189,11 @@ const PAGE: DocsPageData = {
         },
         { name: 'hide()', type: 'void', description: 'Closes the menu.' },
         { name: 'toggle()', type: 'void', description: 'Toggles the menu.' },
+        {
+          name: 'update()',
+          type: 'Promise<void>',
+          description: 'Positions the menu again.',
+        },
         { name: 'isOpen', type: 'Signal<boolean>', description: 'Current open state.' },
       ],
     },

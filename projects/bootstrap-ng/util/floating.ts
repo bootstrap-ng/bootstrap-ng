@@ -1,7 +1,9 @@
 import {
+  type Boundary,
   arrow,
   autoUpdate,
   computePosition,
+  type ComputePositionReturn,
   flip,
   offset,
   type Placement,
@@ -73,16 +75,81 @@ export function resolvePlacement(placement: BsPlacement, element: Element): Plac
     .replace(/^end(?=-|$)/, rtl ? 'left' : 'right') as Placement;
 }
 
+/** Position and size of an element in the viewport, in pixels. */
+export interface BsRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A distance in pixels, or `[skidding, distance]`, where skidding moves it along the reference. */
+export type BsOffsetValue = number | readonly [skidding: number, distance: number];
+
+/** Computes an offset from the placement and the rectangles of both elements, on every update. */
+export type BsOffsetFunction = (state: {
+  /** Where it is about to be placed, such as `bottom-start`, with `left` and `right` for the sides. */
+  placement: string;
+  /** Rectangle of the element it is placed next to. */
+  reference: BsRect;
+  /** Rectangle of the floating element. */
+  floating: BsRect;
+}) => BsOffsetValue;
+
+/** How far a floating element sits from the element it is placed next to. */
+export type BsOffset = BsOffsetValue | BsOffsetFunction;
+
+/**
+ * What a floating element has to stay inside of: `'clippingParents'` for every ancestor
+ * that clips it and the viewport, or an element for that element and the viewport.
+ */
+export type BsBoundary = 'clippingParents' | HTMLElement;
+
+/** Something to place a floating element next to that isn't an element, such as the pointer. */
+export interface BsVirtualElement {
+  getBoundingClientRect(): DOMRect;
+}
+
+/** Parses `offset="0,8"` and `offset="8"` attributes into an offset. */
+export function parseOffset(value: BsOffset | string): BsOffset {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const [first = 0, second] = value.split(',').map((part) => Number.parseFloat(part) || 0);
+  return second === undefined ? first : [first, second];
+}
+
+/**
+ * The element that a `container` input names, or `null` for `false`. Static attributes
+ * arrive as strings: `container`, `container="true"`, `container="false"`.
+ */
+export function resolveContainer(
+  container: boolean | string | HTMLElement,
+  document: Document,
+): HTMLElement | null {
+  if (container === false || container === 'false') {
+    return null;
+  }
+  if (container === true || container === '' || container === 'true' || container === 'body') {
+    return document.body;
+  }
+  return typeof container === 'string' ? document.querySelector<HTMLElement>(container) : container;
+}
+
 export interface FloatingOptions {
+  /**
+   * The element that opened it, when that isn't the reference. Its text direction applies.
+   * Read once.
+   */
+  opener?: HTMLElement;
   /** Read again on every update, so a responsive placement follows the window's width. */
   placement: BsResponsivePlacement;
   /** Used where a responsive placement sets none for the width. Defaults to `'bottom-start'`. */
   defaultPlacement?: BsPlacement;
-  /**
-   * Distance from the trigger, in pixels, or `mainAxis` (distance) and `crossAxis`
-   * (shift along the trigger).
-   */
-  offset: number | { mainAxis?: number; crossAxis?: number };
+  /** Distance from the reference. */
+  offset: BsOffset;
+  /** What it flips and shifts to stay inside of. Defaults to `'clippingParents'`. */
+  boundary?: BsBoundary;
   fallbackPlacements?: BsPlacement[];
   /** Arrow element, positioned along the edge the floating element faces. */
   arrow?: HTMLElement | null;
@@ -111,8 +178,16 @@ export interface FloatingOptions {
 /** CSS position of a floating element. */
 export type BsPositionStrategy = 'absolute' | 'fixed';
 
-/** The reference of each positioned floating element, to find what opened it. */
-const references = new WeakMap<Element, Element>();
+/** What opened each positioned floating element. */
+const openers = new WeakMap<Element, Element>();
+
+/** Positions each positioned floating element again. */
+const updates = new WeakMap<Element, () => Promise<void>>();
+
+/** Positions a floating element again, if `autoPosition()` positions it now. */
+export function updatePosition(floating: Element): Promise<void> {
+  return updates.get(floating)?.() ?? Promise.resolve();
+}
 
 /**
  * Whether `node` is inside `container`, or inside a floating element (tooltip, popover,
@@ -127,15 +202,15 @@ export function containsFloating(container: Node, node: Node | null): boolean {
     if (container.contains(current)) {
       return true;
     }
-    let reference: Element | undefined;
+    let opener: Element | undefined;
     for (
       let element = current instanceof Element ? current : current.parentElement;
-      element && !reference;
+      element && !opener;
       element = element.parentElement
     ) {
-      reference = references.get(element);
+      opener = openers.get(element);
     }
-    current = reference ?? null;
+    current = opener ?? null;
   }
   return false;
 }
@@ -146,10 +221,11 @@ export function containsFloating(container: Node, node: Node | null): boolean {
  * the arrow and transform origin. Returns a function that stops the updates.
  */
 export function autoPosition(
-  reference: HTMLElement,
+  reference: HTMLElement | BsVirtualElement,
   floating: HTMLElement,
   options: () => FloatingOptions,
 ): () => void {
+  const opener = options().opener ?? (reference instanceof HTMLElement ? reference : floating);
   const update = async () => {
     const {
       placement,
@@ -161,40 +237,31 @@ export function autoPosition(
       fitHeight = false,
       matchWidth = false,
       onReferenceHidden,
-      ...rest
+      offset: offsetOption,
+      boundary: boundaryOption = 'clippingParents',
     } = options();
-    if (!reference.isConnected || reference.getClientRects().length === 0) {
+    if (isHidden(reference)) {
       onReferenceHidden?.();
       return;
     }
+    const boundary = boundaryOption === 'clippingParents' ? 'clippingAncestors' : boundaryOption;
     const middleware = [
-      offset(rest.offset),
+      offsetBy(offsetOption),
       flip({
-        fallbackPlacements: fallbackPlacements?.map((p) => resolvePlacement(p, reference)),
+        boundary,
+        fallbackPlacements: fallbackPlacements?.map((p) => resolvePlacement(p, opener)),
       }),
-      shift({ padding: 4, crossAxis: crossAxisShift }),
+      shift({ boundary, padding: 4, crossAxis: crossAxisShift }),
     ];
     if (fitHeight || matchWidth) {
-      middleware.push(
-        size({
-          padding: 4,
-          apply: (state) => {
-            if (matchWidth) {
-              state.elements.floating.style.minWidth = `${state.rects.reference.width}px`;
-            }
-            if (fitHeight) {
-              fitAvailableHeight(state);
-            }
-          },
-        }),
-      );
+      middleware.push(sizeTo(boundary, matchWidth, fitHeight));
     }
     if (arrowElement) {
       middleware.push(arrow({ element: arrowElement }));
     }
 
     const result = await computePosition(reference, floating, {
-      placement: resolvePlacement(activePlacement(placement, defaultPlacement), reference),
+      placement: resolvePlacement(activePlacement(placement, defaultPlacement), opener),
       middleware,
       strategy,
     });
@@ -211,27 +278,72 @@ export function autoPosition(
     });
     floating.setAttribute('data-bs-placement', result.placement);
 
-    if (arrowElement && result.middlewareData.arrow) {
-      const { x, y } = result.middlewareData.arrow;
-      const vertical = result.placement.startsWith('top') || result.placement.startsWith('bottom');
-      Object.assign(arrowElement.style, {
-        position: 'absolute',
-        left: vertical && x !== undefined ? `${x}px` : '',
-        top: !vertical && y !== undefined ? `${y}px` : '',
-      });
+    if (arrowElement) {
+      placeArrow(arrowElement, result);
     }
   };
 
-  references.set(floating, reference);
+  openers.set(floating, opener);
+  updates.set(floating, update);
   const stop = autoUpdate(reference, floating, () => {
     void update();
   });
   return () => {
     stop();
-    if (references.get(floating) === reference) {
-      references.delete(floating);
+    if (updates.get(floating) === update) {
+      openers.delete(floating);
+      updates.delete(floating);
     }
   };
+}
+
+/** Moves the arrow along its side of the tip to point at the reference. */
+function placeArrow(element: HTMLElement, { middlewareData, placement }: ComputePositionReturn) {
+  if (!middlewareData.arrow) {
+    return;
+  }
+  const { x, y } = middlewareData.arrow;
+  const vertical = placement.startsWith('top') || placement.startsWith('bottom');
+  Object.assign(element.style, {
+    position: 'absolute',
+    left: vertical && x !== undefined ? `${x}px` : '',
+    top: !vertical && y !== undefined ? `${y}px` : '',
+  });
+}
+
+/** Whether an element isn't rendered. Virtual elements always count as rendered. */
+function isHidden(reference: HTMLElement | BsVirtualElement): boolean {
+  return (
+    reference instanceof Element &&
+    (!reference.isConnected || reference.getClientRects().length === 0)
+  );
+}
+
+/** Floating UI's `size` middleware to match the reference's width and fit the height left. */
+function sizeTo(boundary: Boundary, matchWidth: boolean, fitHeight: boolean) {
+  return size({
+    boundary,
+    padding: 4,
+    apply: (state) => {
+      if (matchWidth) {
+        state.elements.floating.style.minWidth = `${state.rects.reference.width}px`;
+      }
+      if (fitHeight) {
+        fitAvailableHeight(state);
+      }
+    },
+  });
+}
+
+/** Floating UI's `offset` middleware for an offset in Bootstrap's order of the axes. */
+function offsetBy(value: BsOffset) {
+  return offset(({ placement, rects }) => {
+    const result =
+      typeof value === 'function'
+        ? value({ placement, reference: rects.reference, floating: rects.floating })
+        : value;
+    return typeof result === 'number' ? result : { crossAxis: result[0], mainAxis: result[1] };
+  });
 }
 
 /** Caps the floating element at the available height, but only when it needs it. */
