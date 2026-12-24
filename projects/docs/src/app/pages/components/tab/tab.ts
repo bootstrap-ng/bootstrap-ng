@@ -8,6 +8,8 @@ import { TabsModelExample } from './examples/model';
 import modelHtml from './examples/model.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import modelTs from './examples/model.ts' with { loader: 'text' };
+import { TabsHashExample } from './examples/hash';
+import hashHtml from './examples/hash.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Tab',
@@ -38,6 +40,14 @@ const PAGE: DocsPageData = {
       example: TabsModelExample,
       html: modelHtml,
       ts: modelTs,
+    },
+    {
+      id: 'hash',
+      title: 'Open from the URL',
+      description:
+        'Add <code>hash</code> to a pane to show it when the URL ends in its id, on load and when following a link. The id is the <code>id</code> of the tab list, <code>-pane-</code> and the key.',
+      example: TabsHashExample,
+      html: hashHtml,
     },
   ],
   api: [
@@ -132,6 +142,12 @@ const PAGE: DocsPageData = {
           type: 'string',
           default: 'required',
           description: 'Key of the tab that shows this pane.',
+        },
+        {
+          name: 'hash',
+          type: 'boolean',
+          default: 'false',
+          description: 'Shows the pane and scrolls to it when the URL fragment is its id.',
         },
       ],
       methods: [

@@ -51,6 +51,31 @@ test('a collapse toggles its content', async ({ page }) => {
   await expect(content).toBeVisible();
 });
 
+test('collapses with the same parent close each other', async ({ page }) => {
+  await page.goto('components/collapse/');
+  const demo = example(page, 'parent');
+  await demo.getByRole('button', { name: 'Shipping' }).click();
+  await expect(demo.getByText('Orders ship')).toBeVisible();
+  await demo.getByRole('button', { name: 'Returns' }).click();
+  await expect(demo.getByText('Send items back')).toBeVisible();
+  await expect(demo.getByText('Orders ship')).toBeHidden();
+});
+
+test('a collapse and a tab open from the URL and from links to them', async ({ page }) => {
+  await page.goto('components/collapse/#release-notes');
+  const notes = page.locator('#release-notes');
+  await expect(notes).toBeInViewport();
+
+  await page.goto('components/collapse/');
+  await expect(notes).toBeHidden();
+  await page.getByRole('link', { name: 'Link to the release notes' }).click();
+  await expect(notes).toBeInViewport();
+
+  await page.goto('components/tab/#settings-pane-billing');
+  await expect(page.locator('#settings-pane-billing')).toBeInViewport();
+  await expect(page.locator('#settings-tab-billing')).toHaveAttribute('aria-selected', 'true');
+});
+
 test('a checkbox opens a collapse through two-way binding', async ({ page }) => {
   await page.goto('components/collapse/');
   const demo = example(page, 'model');

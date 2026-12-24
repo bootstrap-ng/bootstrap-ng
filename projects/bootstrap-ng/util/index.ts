@@ -24,5 +24,6 @@ export {
   updatePosition,
 } from './floating';
 export { adjacentTabbable, tabbables } from './focus';
+export { openFromHash } from './hash-target';
 export { replaceDescribedBy } from './id';
 export { MODAL_GUEST_ATTRIBUTE, modalHost, releaseModalGuests } from './modal';

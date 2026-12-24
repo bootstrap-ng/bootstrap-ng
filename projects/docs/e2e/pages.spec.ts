@@ -69,17 +69,22 @@ for (const page of PAGES) {
             .filter((id) => id && !known.has(id)),
         );
         // In-page links, including the "On this page" ones, must lead to something on screen,
-        // not to a heading inside a closed drawer or dialog.
+        // not to a heading inside a closed drawer or dialog. Elements with the `hash` input open
+        // when a link leads to them.
         const anchors = [
           ...document.querySelectorAll<HTMLAnchorElement>(
             `a[href^="#"], a[href^="${location.pathname}#"]`,
           ),
         ]
           .map((link) => decodeURIComponent(link.hash.slice(1)))
-          .filter(
-            (id) =>
-              id && !document.getElementById(id)?.checkVisibility({ visibilityProperty: true }),
-          );
+          .filter((id) => {
+            const target = id ? document.getElementById(id) : null;
+            return (
+              id &&
+              !target?.hasAttribute('hash') &&
+              !target?.checkVisibility({ visibilityProperty: true })
+            );
+          });
         return { duplicates, references, anchors };
       });
       expect(problems).toEqual({ duplicates: [], references: [], anchors: [] });

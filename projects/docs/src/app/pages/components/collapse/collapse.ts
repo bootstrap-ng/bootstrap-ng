@@ -8,6 +8,10 @@ import modelHtml from './examples/model.html' with { loader: 'text' };
 import modelTs from './examples/model.ts' with { loader: 'text' };
 import { CollapseHorizontalExample } from './examples/horizontal';
 import horizontalHtml from './examples/horizontal.html' with { loader: 'text' };
+import { CollapseHashExample } from './examples/hash';
+import hashHtml from './examples/hash.html' with { loader: 'text' };
+import { CollapseParentExample } from './examples/parent';
+import parentHtml from './examples/parent.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Collapse',
@@ -39,6 +43,22 @@ const PAGE: DocsPageData = {
       example: CollapseHorizontalExample,
       html: horizontalHtml,
     },
+    {
+      id: 'parent',
+      title: 'One open at a time',
+      description:
+        'Give collapses the same <code>parent</code>, an element or a CSS selector, and opening one closes the others. For a styled version, use the accordion.',
+      example: CollapseParentExample,
+      html: parentHtml,
+    },
+    {
+      id: 'hash',
+      title: 'Open from the URL',
+      description:
+        'Add <code>hash</code> and an <code>id</code> to open the content and scroll to it when the URL ends in <code>#id</code>, on load and when following a link.',
+      example: CollapseHashExample,
+      html: hashHtml,
+    },
   ],
   api: [
     {
@@ -63,6 +83,19 @@ const PAGE: DocsPageData = {
           type: 'string',
           default: 'generated',
           description: 'Element id, used for aria-controls.',
+        },
+        {
+          name: 'parent',
+          type: 'HTMLElement | string | null',
+          default: 'null',
+          description:
+            'Element or CSS selector that groups collapses: opening one closes the others with the same parent. A selector finds the closest ancestor first.',
+        },
+        {
+          name: 'hash',
+          type: 'boolean',
+          default: 'false',
+          description: 'Opens the content and scrolls to it when the URL fragment is its id.',
         },
       ],
       outputs: [

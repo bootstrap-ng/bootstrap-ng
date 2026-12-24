@@ -8,7 +8,7 @@ import {
   input,
   model,
 } from '@angular/core';
-import { uniqueId } from 'bootstrap-ng/util';
+import { openFromHash, uniqueId } from 'bootstrap-ng/util';
 
 const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
@@ -63,6 +63,11 @@ export class BsTabs {
   /** Shows the tab with the given key. */
   select(key: string): void {
     this.active.set(key);
+  }
+
+  /** @internal Whether an enabled tab has the key. */
+  canSelect(key: string): boolean {
+    return this.tabs().some((tab) => tab.key() === key && !tab.isDisabled());
   }
 
   /** Id of the tab element for a key. */
@@ -208,8 +213,30 @@ export class BsTabPane {
   /** Key of the tab that shows this pane. */
   readonly key = input.required<string>({ alias: 'bsTabPane' });
 
+  /**
+   * Shows the pane and scrolls to it when the URL's fragment is its id: the `id` of the
+   * `bsTabs`, `-pane-` and the key, such as `#settings-pane-billing`.
+   */
+  readonly hash = input(false, { transform: booleanAttribute });
+
   /** Whether this pane is shown. */
   readonly isActive = computed(() => this.content.tabs().selected() === this.key());
+
+  constructor() {
+    openFromHash({
+      enabled: this.hash,
+      id: () => this.content.tabs().paneId(this.key()),
+      open: () => {
+        const tabs = this.content.tabs();
+        const key = this.key();
+        if (!tabs.canSelect(key)) {
+          return false;
+        }
+        tabs.select(key);
+        return true;
+      },
+    });
+  }
 }
 
 /** The tabs directives, to add to `imports` together. */

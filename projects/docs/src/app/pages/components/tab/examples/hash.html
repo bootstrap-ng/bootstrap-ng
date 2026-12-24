@@ -1,0 +1,9 @@
+<p><a [routerLink]="[]" fragment="settings-pane-billing">Link to the billing tab</a></p>
+<nav bsTabs #tabs="bsTabs" id="settings" class="nav-tabs" aria-label="Settings">
+  <button bsTab="account">Account</button>
+  <button bsTab="billing">Billing</button>
+</nav>
+<div [bsTabContent]="tabs" class="pt-3">
+  <div bsTabPane="account" hash>Your name and email address.</div>
+  <div bsTabPane="billing" hash>Your invoices and payment methods.</div>
+</div>
