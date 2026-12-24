@@ -80,14 +80,6 @@ export class BsCollapse {
       rendered.add(this);
     });
     inject(DestroyRef).onDestroy(() => rendered.delete(this));
-    openFromHash({
-      enabled: this.hash,
-      id: this.id,
-      open: () => {
-        this.show();
-        return true;
-      },
-    });
     let renderedOpen: boolean | undefined;
     afterRenderEffect(() => {
       const open = this.isOpen();
@@ -104,6 +96,15 @@ export class BsCollapse {
           (open ? this.shown : this.hidden).emit();
         }
       });
+    });
+    // After the effect above, so it sees a collapse that opens on load change from closed.
+    openFromHash({
+      enabled: this.hash,
+      id: this.id,
+      open: () => {
+        this.show();
+        return true;
+      },
     });
   }
 
