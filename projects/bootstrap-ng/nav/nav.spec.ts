@@ -502,3 +502,57 @@ describe('BsNavOverflow icon and placement', () => {
     await vi.waitFor(() => expect(more.querySelector('svg')).not.toBeNull());
   });
 });
+
+describe('BsNavOverflow links that change', () => {
+  @Component({
+    imports: [BsNavOverflow],
+    template: `
+      <div
+        bsNavOverflow
+        [collapseBelow]="99999"
+        style="position: fixed; top: 300px; left: 100px; width: 300px">
+        <ul class="nav" style="display: flex">
+          @for (link of ['Home', 'Inbox']; track link) {
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="#link"
+                [class.active]="link === active()"
+                [attr.aria-current]="link === active() ? 'page' : null"
+                >{{ link }}{{ suffix() }}</a
+              >
+            </li>
+          }
+        </ul>
+      </div>
+    `,
+  })
+  class ChangingHost {
+    readonly active = signal('Home');
+    readonly suffix = signal('');
+  }
+
+  it('updates their copies in the menu, and keeps focus on the same one', async () => {
+    const fixture = TestBed.createComponent(ChangingHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const copies = () => [...root.querySelectorAll<HTMLElement>('.nav-overflow-menu .menu-item')];
+    const current = () => copies().map((copy) => copy.matches('.active[aria-current="page"]'));
+    expect(current()).toEqual([true, false]);
+
+    fixture.componentInstance.active.set('Inbox');
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(current()).toEqual([false, true]));
+
+    root.querySelector<HTMLElement>('.nav-overflow-toggle')!.click();
+    await fixture.whenStable();
+    copies()[1]?.focus();
+    fixture.componentInstance.suffix.set(' (3)');
+    await fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(copies().map((copy) => copy.textContent)).toEqual(['Home (3)', 'Inbox (3)']),
+    );
+    expect(document.activeElement).toBe(copies()[1]);
+  });
+});

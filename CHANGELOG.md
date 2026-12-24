@@ -15,6 +15,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Dialog and drawer: `closePrevented` emits when a static backdrop or `keyboard="false"` keeps one open.
 - Menu: `reference` places it next to the toggle's parent, another element or a point, `display="static"` leaves the position to CSS, and new `boundary` and `update()`.
 - Nav overflow: `moreIcon` and `menuPlacement` change the icon of the "More" toggle and where its menu opens.
+- Nav overflow: links in the "More" menu follow changes to their originals, such as the active link after a navigation or a new count in the text.
 - OTP input: `pasteTransformer` changes pasted text before it is filtered, for example to take the code out of a message.
 - Password strength: `strengthChange` emits when the level changes.
 - Scrollspy: `rootMargin` and `threshold` set the options of its `IntersectionObserver`.
