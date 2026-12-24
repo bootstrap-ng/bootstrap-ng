@@ -44,6 +44,20 @@ class HashHost {
   readonly hash = signal(false);
 }
 
+@Component({
+  imports: [BsCollapse],
+  template: `
+    <div #group>
+      <div bsCollapse [parent]="group" open>One</div>
+      <div bsCollapse id="grouped" hash [parent]="group" (shown)="shown = shown + 1">Two</div>
+      <div bsCollapse [parent]="group" open>Three</div>
+    </div>
+  `,
+})
+class HashParentHost {
+  shown = 0;
+}
+
 describe('BsCollapse', () => {
   it('toggles the show class and ARIA state from a toggle', async () => {
     const fixture = TestBed.createComponent(Host);
@@ -180,6 +194,15 @@ describe('BsCollapse', () => {
       expect(content.classList).toContain('show');
       expect(fixture.componentInstance.one()).toBe(true);
       await vi.waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+    });
+
+    it('closes the others with the same parent on load, and emits `shown`', async () => {
+      TestBed.inject(Location).go('/#grouped');
+      const fixture = TestBed.createComponent(HashParentHost);
+      await fixture.whenStable();
+      const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.show')];
+      expect(open.map((element) => element.textContent)).toEqual(['Two']);
+      await vi.waitFor(() => expect(fixture.componentInstance.shown).toBe(1));
     });
 
     it('opens on navigation, only with `hash`, and stays closed when closed', async () => {
