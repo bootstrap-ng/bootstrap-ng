@@ -6,6 +6,8 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 - Button: `[(pressed)]` makes a toggle button.
 - Carousel: `interval` on a `bsCarouselItem` overrides the carousel's for that slide.
+- Carousel: a carousel that was hidden, for example in a closed dialog or an inactive tab, shows its active slide when it appears instead of the first one.
+- Carousel: autoplay starts when slides are added after the first interval has passed, for example once they have loaded.
 - Collapse: `hash` opens the content and scrolls to it when the URL's fragment is its `id`, also with the Angular router.
 - Collapse: opening one closes the others with the same `parent`, an element or a CSS selector.
 - Combobox: `maxItems` limits the values of a `multiple` button combobox too, and `bsComboboxMenu` takes `offset` and `boundary`.
