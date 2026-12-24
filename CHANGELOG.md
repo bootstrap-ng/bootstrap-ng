@@ -6,6 +6,8 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 
 - Button: `[(pressed)]` makes a toggle button.
 - Carousel: `interval` on a `bsCarouselItem` overrides the carousel's for that slide.
+- Carousel: a carousel that was hidden, for example in a closed dialog or an inactive tab, shows its active slide when it appears instead of the first one.
+- Carousel: autoplay starts when slides are added after the first interval has passed, for example once they have loaded.
 - Collapse: `hash` opens the content and scrolls to it when the URL's fragment is its `id`, also with the Angular router.
 - Collapse: opening one closes the others with the same `parent`, an element or a CSS selector.
 - Combobox: `maxItems` limits the values of a `multiple` button combobox too, and `bsComboboxMenu` takes `offset` and `boundary`.
@@ -15,6 +17,7 @@ Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may 
 - Dialog and drawer: `closePrevented` emits when a static backdrop or `keyboard="false"` keeps one open.
 - Menu: `reference` places it next to the toggle's parent, another element or a point, `display="static"` leaves the position to CSS, and new `boundary` and `update()`.
 - Nav overflow: `moreIcon` and `menuPlacement` change the icon of the "More" toggle and where its menu opens.
+- Nav overflow: links in the "More" menu follow changes to their originals, such as the active link after a navigation or a new count in the text.
 - OTP input: `pasteTransformer` changes pasted text before it is filtered, for example to take the code out of a message.
 - Password strength: `strengthChange` emits when the level changes.
 - Scrollspy: `rootMargin` and `threshold` set the options of its `IntersectionObserver`.

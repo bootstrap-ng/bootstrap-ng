@@ -188,6 +188,9 @@ export class BsCarousel {
     effect((onCleanup) => {
       this.active();
       const interval = this.currentInterval();
+      // With nowhere to go, the timer runs out without changing the slide. Start it again
+      // when slides are added, or when a resize leaves more of them to scroll to.
+      this.lastIndex();
       if (!this.rendered() || !this.isCycling()) {
         return;
       }
@@ -218,10 +221,18 @@ export class BsCarousel {
       const onVisibility = () => this.pageVisible.set(this.document.visibilityState !== 'hidden');
       inner?.addEventListener('scroll', onScroll, { passive: true });
       this.document.addEventListener('visibilitychange', onVisibility);
+      let laidOut = !!inner?.clientWidth;
+      const onResize = () => {
+        this.measure();
+        const wasLaidOut = laidOut;
+        laidOut = !!inner?.clientWidth;
+        if (laidOut && !wasLaidOut) {
+          // Slides can't scroll while hidden, such as in a closed dialog or an inactive tab.
+          this.scrollTo(this.active(), true);
+        }
+      };
       const resizeObserver =
-        inner && typeof ResizeObserver !== 'undefined'
-          ? new ResizeObserver(() => this.measure())
-          : undefined;
+        inner && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : undefined;
       if (inner) {
         resizeObserver?.observe(inner);
       }
@@ -509,7 +520,8 @@ export class BsCarousel {
 
   private syncFromScroll(): void {
     const inner = this.inner();
-    if (!inner || this.isFade() || this.looping) {
+    // Without a layout every slide is at 0, which would make the first one active.
+    if (!inner?.clientWidth || this.isFade() || this.looping) {
       return;
     }
     this.measure();
