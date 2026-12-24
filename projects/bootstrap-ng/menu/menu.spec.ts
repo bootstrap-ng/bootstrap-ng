@@ -5,6 +5,7 @@ import { BsPopover } from 'bootstrap-ng/popover';
 import {
   BsMenu,
   BsMenuOffset,
+  BsMenuReference,
   BsMenuToggle,
   BsSubmenu,
   BsSubmenuTrigger,
@@ -1069,5 +1070,108 @@ describe('BsMenu offset, container and submenu options', () => {
     expect(menu.submenuDelay()).toBe(50);
     expect(menu.offset()).toBe(2);
     expect(menu.container()).toBe(false);
+  });
+});
+
+describe('BsMenu reference and display', () => {
+  @Component({
+    imports: [BsMenu, BsMenuToggle],
+    template: `
+      <div style="position: fixed; top: 50px; left: 50px">
+        <div class="group" style="padding: 0 0 0 40px; width: max-content">
+          <button type="button" class="toggle" [bsMenuToggle]="menu">Menu</button>
+        </div>
+        <div
+          bsMenu
+          #menu="bsMenu"
+          [reference]="reference()"
+          [display]="display()"
+          [container]="container()">
+          <button type="button" class="menu-item">One</button>
+        </div>
+      </div>
+    `,
+  })
+  class ReferenceHost {
+    readonly reference = signal<BsMenuReference>('toggle');
+    readonly display = signal<'dynamic' | 'static'>('dynamic');
+    readonly container = signal<false | 'body'>(false);
+  }
+
+  async function setup(reference: BsMenuReference) {
+    const fixture = TestBed.createComponent(ReferenceHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.componentInstance.reference.set(reference);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const menu = root.querySelector<HTMLElement>('.menu')!;
+    const directive = fixture.debugElement.query(By.directive(BsMenu)).injector.get(BsMenu);
+    return { fixture, root, menu, directive };
+  }
+
+  const left = (element: Element) => element.getBoundingClientRect().left;
+
+  it('is placed next to its toggle, or the parent of the toggle', async () => {
+    const { root, menu, directive } = await setup('toggle');
+    directive.show();
+    await vi.waitFor(() => expect(left(menu)).toBeCloseTo(left(root.querySelector('.toggle')!), 0));
+
+    const other = await setup('parent');
+    other.directive.show();
+    await vi.waitFor(() =>
+      expect(left(other.menu)).toBeCloseTo(left(other.root.querySelector('.group')!), 0),
+    );
+  });
+
+  it('is placed next to a virtual element, and moves with update()', async () => {
+    let x = 120;
+    const { menu, directive } = await setup({
+      getBoundingClientRect: () => new DOMRect(x, 100, 0, 0),
+    });
+    directive.show();
+    await vi.waitFor(() => expect(left(menu)).toBeCloseTo(120, 0));
+    x = 160;
+    await directive.update();
+    expect(left(menu)).toBeCloseTo(160, 0);
+  });
+
+  it('follows another reference after update()', async () => {
+    const { fixture, root, menu, directive } = await setup('toggle');
+    directive.show();
+    await vi.waitFor(() => expect(left(menu)).toBeCloseTo(left(root.querySelector('.toggle')!), 0));
+    fixture.componentInstance.reference.set('parent');
+    await fixture.whenStable();
+    await directive.update();
+    expect(left(menu)).toBeCloseTo(left(root.querySelector('.group')!), 0);
+
+    // Does nothing while closed.
+    directive.hide();
+    await fixture.whenStable();
+    await expect(directive.update()).resolves.toBeUndefined();
+  });
+
+  it('closes in its container when only the toggle is hidden', async () => {
+    const { fixture, root, menu, directive } = await setup('parent');
+    fixture.componentInstance.container.set('body');
+    await fixture.whenStable();
+    directive.show();
+    await vi.waitFor(() => expect(menu.style.position).toBe('absolute'));
+    // Lets the first callback of the observer see the toggle.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(directive.isOpen()).toBe(true);
+    root.querySelector<HTMLElement>('.toggle')!.style.display = 'none';
+    await vi.waitFor(() => expect(directive.isOpen()).toBe(false));
+  });
+
+  it('leaves the position to CSS with display="static"', async () => {
+    const { fixture, menu, directive } = await setup('toggle');
+    fixture.componentInstance.display.set('static');
+    await fixture.whenStable();
+    directive.show();
+    await fixture.whenStable();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(menu.dataset['bsDisplay']).toBe('static');
+    expect(menu.style.position).toBe('');
+    expect(menu.classList).toContain('show');
   });
 });

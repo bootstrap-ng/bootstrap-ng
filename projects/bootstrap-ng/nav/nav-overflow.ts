@@ -16,15 +16,23 @@ import {
   output,
   Provider,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { BsMenu, BsMenuToggle } from 'bootstrap-ng/menu';
-import { BsBreakpoint, BsPositionStrategy, configToken, provideConfig } from 'bootstrap-ng/util';
+import {
+  BsBreakpoint,
+  BsPositionStrategy,
+  BsResponsivePlacement,
+  configToken,
+  provideConfig,
+} from 'bootstrap-ng/util';
 
 /** @internal The "More" item that holds the overflowing links of a `bsNavOverflow`. */
 @Component({
   selector: 'li[bsNavOverflowMore]',
-  imports: [BsMenu, BsMenuToggle],
+  imports: [BsMenu, BsMenuToggle, NgTemplateOutlet],
   host: { class: 'nav-item nav-overflow-item' },
   template: `
     <button
@@ -38,10 +46,14 @@ import { BsBreakpoint, BsPositionStrategy, configToken, provideConfig } from 'bo
         }
       }
       <span class="nav-overflow-icon" aria-hidden="true">
-        <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-          <path
-            d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3" />
-        </svg>
+        @if (icon(); as icon) {
+          <ng-container [ngTemplateOutlet]="icon" />
+        } @else {
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+            <path
+              d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3" />
+          </svg>
+        }
       </span>
       @if (!iconEnd()) {
         @if (text()) {
@@ -53,14 +65,16 @@ import { BsBreakpoint, BsPositionStrategy, configToken, provideConfig } from 'bo
       bsMenu
       #menu="bsMenu"
       class="nav-overflow-menu"
-      placement="bottom-end"
+      [placement]="placement()"
       [strategy]="strategy()"></div>
   `,
 })
 export class BsNavOverflowMore {
   readonly text = signal('More');
   readonly label = signal('More');
+  readonly icon = signal<TemplateRef<unknown> | null>(null);
   readonly iconEnd = signal(false);
+  readonly placement = signal<BsResponsivePlacement>('bottom-end');
   readonly strategy = signal<BsPositionStrategy>('absolute');
   readonly menu = viewChild.required(BsMenu);
   readonly menuElement = viewChild.required(BsMenu, { read: ElementRef });
@@ -74,6 +88,8 @@ export interface BsNavOverflowConfig {
   moreLabel: string;
   /** Puts the icon after the text. */
   iconPlacement: 'start' | 'end';
+  /** Where the menu opens. */
+  menuPlacement: BsResponsivePlacement;
   /** CSS position of the menu. Use `'fixed'` when an ancestor with `overflow: hidden` clips it. */
   menuStrategy: BsPositionStrategy;
 }
@@ -126,12 +142,16 @@ export class BsNavOverflow {
   readonly moreText = input(this.config.moreText ?? 'More');
   /** Accessible label of the toggle when `moreText` is empty. */
   readonly moreLabel = input(this.config.moreLabel ?? 'More');
+  /** Template of the toggle's icon, instead of three dots. It is hidden from screen readers. */
+  readonly moreIcon = input<TemplateRef<unknown> | null>(null);
   /** Puts the icon after the text. */
   readonly iconPlacement = input<'start' | 'end'>(this.config.iconPlacement ?? 'start');
   /** Keeps at least this many items visible before moving the rest into the menu. */
   readonly threshold = input(0, { transform: numberAttribute });
   /** Moves every item into the menu below this width: a breakpoint or a number of pixels. */
   readonly collapseBelow = input<BsBreakpoint | number | null>(null);
+  /** Where the menu opens. `start` and `end` follow the text direction. */
+  readonly menuPlacement = input<BsResponsivePlacement>(this.config.menuPlacement ?? 'bottom-end');
   /** CSS position of the menu. Use `'fixed'` when an ancestor with `overflow: hidden` clips it. */
   readonly menuStrategy = input<BsPositionStrategy>(this.config.menuStrategy ?? 'absolute');
 
@@ -151,11 +171,15 @@ export class BsNavOverflow {
       const label = this.moreLabel();
       const iconEnd = this.iconPlacement() === 'end';
       const strategy = this.menuStrategy();
+      const icon = this.moreIcon();
+      const placement = this.menuPlacement();
       if (more) {
         more.instance.text.set(text);
         more.instance.label.set(label);
         more.instance.iconEnd.set(iconEnd);
         more.instance.strategy.set(strategy);
+        more.instance.icon.set(icon);
+        more.instance.placement.set(placement);
       }
       this.threshold();
       this.collapseBelow();
@@ -179,6 +203,8 @@ export class BsNavOverflow {
       this.more.instance.label.set(this.moreLabel());
       this.more.instance.iconEnd.set(this.iconPlacement() === 'end');
       this.more.instance.strategy.set(this.menuStrategy());
+      this.more.instance.icon.set(this.moreIcon());
+      this.more.instance.placement.set(this.menuPlacement());
       this.appRef.attachView(this.more.hostView);
       this.more.changeDetectorRef.detectChanges();
 

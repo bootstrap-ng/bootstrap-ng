@@ -34,7 +34,7 @@ export class BsTooltip extends BsFloatingTip {
 
   protected readonly name = 'tooltip';
   protected readonly defaultTrigger = 'hover focus';
-  protected readonly offset = 6;
+  protected readonly defaultOffset = 6;
 
   protected injectConfig(): Partial<BsTipConfig> {
     return inject(BS_TOOLTIP_CONFIG);

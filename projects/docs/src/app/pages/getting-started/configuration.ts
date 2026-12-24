@@ -88,12 +88,12 @@ export const appConfig: ApplicationConfig = {
       fn: 'provideBsMenuConfig',
       path: '/components/menu',
       inputs:
-        'placement, strategy, autoClose, offset, container, submenuTrigger, submenuDelay, and hover on bsSubmenu',
+        'placement, strategy, autoClose, offset, boundary, display, container, submenuTrigger, submenuDelay, and hover on bsSubmenu',
     },
     {
       fn: 'provideBsNavOverflowConfig',
       path: '/components/nav-overflow',
-      inputs: 'moreText, moreLabel, iconPlacement, menuStrategy',
+      inputs: 'moreText, moreLabel, iconPlacement, menuPlacement, menuStrategy',
     },
     {
       fn: 'provideBsPaginationConfig',
@@ -103,7 +103,8 @@ export const appConfig: ApplicationConfig = {
     {
       fn: 'provideBsPopoverConfig',
       path: '/components/popover',
-      inputs: 'placement, trigger, delay, animation',
+      inputs:
+        'placement, trigger, delay, animation, offset, fallbackPlacements, boundary, container, customClass',
     },
     {
       fn: 'provideBsProgressConfig',
@@ -130,7 +131,8 @@ export const appConfig: ApplicationConfig = {
     {
       fn: 'provideBsTooltipConfig',
       path: '/components/tooltip',
-      inputs: 'placement, trigger, delay, animation',
+      inputs:
+        'placement, trigger, delay, animation, offset, fallbackPlacements, boundary, container, customClass',
     },
     {
       fn: 'provideBsCalendarConfig',

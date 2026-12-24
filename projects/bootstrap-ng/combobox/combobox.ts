@@ -11,6 +11,7 @@ import {
   inject,
   input,
   model,
+  numberAttribute,
   Provider,
   signal,
   untracked,
@@ -31,7 +32,7 @@ import { BsComboboxHost, normalize } from './shared';
 @Component({
   selector: '[bsComboboxMenu]',
   exportAs: 'bsComboboxMenu',
-  hostDirectives: [{ directive: BsMenu, inputs: ['placement'] }],
+  hostDirectives: [{ directive: BsMenu, inputs: ['boundary', 'offset', 'placement'] }],
   template: `
     <ng-content select=".combobox-search" />
     <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -- Bootstrap has no gap utility for this variable. -->
@@ -395,6 +396,10 @@ export class BsCombobox extends BsValueControl<unknown> implements BsComboboxHos
   readonly menu = input.required<BsComboboxMenu>();
   /** Selects several values. Options toggle and the menu stays open. */
   readonly multiple = input(false, { transform: booleanAttribute });
+  /** Maximum number of values with `multiple`, or `null` for no limit. */
+  readonly maxItems = input<number | null, unknown>(null, {
+    transform: (value) => (value === null || value === '' ? null : numberAttribute(value)),
+  });
   /** Text shown while nothing is selected. */
   readonly placeholder = input('');
   /** Name of a hidden input that submits the value with a native form. */
@@ -455,7 +460,10 @@ export class BsCombobox extends BsValueControl<unknown> implements BsComboboxHos
 
   /** @internal */
   full(): boolean {
-    return false;
+    const max = this.maxItems();
+    const value = this.value();
+    const count = Array.isArray(value) ? value.length : 0;
+    return this.multiple() && max !== null && count >= max;
   }
 
   /** @internal */
@@ -477,9 +485,12 @@ export class BsCombobox extends BsValueControl<unknown> implements BsComboboxHos
       : current != null && compare(current, value);
   }
 
-  /** Selects a value. With `multiple`, toggles it. */
+  /** Selects a value. With `multiple`, toggles it, unless that would exceed `maxItems`. */
   select(value: unknown): void {
     if (this.multiple()) {
+      if (this.full() && !this.isSelected(value)) {
+        return;
+      }
       const current = Array.isArray(this.value()) ? (this.value() as unknown[]) : [];
       const compare = this.compareWith();
       this.updateValue(

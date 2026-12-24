@@ -195,6 +195,12 @@ const PAGE: DocsPageData = {
           description: 'Size of the button.',
         },
         {
+          name: 'maxItems',
+          type: 'number | null',
+          default: 'null',
+          description: 'Maximum number of values with multiple.',
+        },
+        {
           name: 'compareWith',
           type: '(a, b) => boolean',
           default: 'Object.is',
@@ -448,6 +454,18 @@ const PAGE: DocsPageData = {
           type: 'BsResponsivePlacement',
           default: "'bottom-start'",
           description: 'Where the menu opens.',
+        },
+        {
+          name: 'offset',
+          type: 'number | [skidding, distance] | function',
+          default: '2',
+          description: 'Distance from the field, as on bsMenu.',
+        },
+        {
+          name: 'boundary',
+          type: "'clippingParents' | HTMLElement",
+          default: "'clippingParents'",
+          description: 'What the menu has to stay inside of.',
         },
       ],
       methods: [

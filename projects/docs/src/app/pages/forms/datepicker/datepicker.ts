@@ -408,6 +408,12 @@ const PAGE: DocsPageData = {
           description: 'Where the calendar opens.',
         },
         {
+          name: 'positionElement',
+          type: 'HTMLElement | null',
+          default: 'null',
+          description: 'Element to open the calendar next to, instead of the input or button.',
+        },
+        {
           name: 'calendarLabel',
           type: 'string',
           default: "'Choose date'",
