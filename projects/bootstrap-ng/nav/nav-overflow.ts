@@ -211,9 +211,10 @@ export class BsNavOverflow {
       const resize = new ResizeObserver(() => this.update());
       resize.observe(this.element);
       // Recalculate when items are added or removed, for example by an `@for`, or
-      // shown and hidden, for example with `.d-none`.
+      // shown and hidden, for example with `.d-none`, and copy links again when they
+      // change, for example when `routerLinkActive` marks another one.
       const mutations = new MutationObserver((records) => {
-        if (records.some((record) => this.affectsLayout(nav, record))) {
+        if (records.some((record) => this.needsUpdate(nav, record))) {
           this.update();
         }
       });
@@ -221,7 +222,8 @@ export class BsNavOverflow {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['class', 'style', 'hidden'],
+        characterData: true,
+        attributeFilter: ['class', 'style', 'hidden', 'disabled', 'aria-current'],
       });
       this.mutations = mutations;
       this.update();
@@ -246,6 +248,8 @@ export class BsNavOverflow {
       return;
     }
     const moreItem = more.location.nativeElement as HTMLElement;
+    const menu = more.instance.menuElement().nativeElement as HTMLElement;
+    const focused = Array.from(menu.children).findIndex((entry) => entry.matches(':focus'));
     this.restore();
     const items = this.items();
     const candidates = items.filter((item) => !item.classList.contains('nav-overflow-keep'));
@@ -282,7 +286,6 @@ export class BsNavOverflow {
       }
     }
 
-    const menu = more.instance.menuElement().nativeElement as HTMLElement;
     for (const item of overflowing) {
       menu.append(...this.menuEntries(item));
       // An inline style rather than `.d-none`, so a `.d-none` the app adds or removes
@@ -291,6 +294,10 @@ export class BsNavOverflow {
       item.dataset['bsNavOverflow'] = 'true';
     }
     moreItem.classList.toggle('d-none', overflowing.length === 0);
+    if (focused !== -1) {
+      // The focused entry was replaced by a new copy.
+      (menu.children[focused] as HTMLElement | undefined)?.focus();
+    }
     // The changes above are ours, not the app's, so they need no new measurement.
     this.mutations?.takeRecords();
     if (overflowing.length !== this.overflowCount()) {
@@ -314,17 +321,24 @@ export class BsNavOverflow {
       : [];
   }
 
-  /** Whether a mutation adds, removes, shows or hides an item of the nav. */
-  private affectsLayout(nav: HTMLElement, record: MutationRecord): boolean {
-    const target = record.target as HTMLElement;
-    if (record.type === 'childList') {
-      return target === nav;
+  /**
+   * Whether a mutation adds, removes, shows or hides an item of the nav, or changes what
+   * an item says or how its copy in the menu looks.
+   */
+  private needsUpdate(nav: HTMLElement, { target, type }: MutationRecord): boolean {
+    if (target === nav) {
+      return type === 'childList';
     }
-    return (
-      target.parentElement === nav &&
-      target.classList.contains('nav-item') &&
-      !target.classList.contains('nav-overflow-item')
-    );
+    const element = target instanceof HTMLElement ? target : target.parentElement;
+    const item = element?.closest<HTMLElement>('.nav > *');
+    if (item?.parentElement !== nav || item.classList.contains('nav-overflow-item')) {
+      return false;
+    }
+    if (element === item) {
+      return type !== 'attributes' || item.classList.contains('nav-item');
+    }
+    // Attributes inside an item only matter to its copies in the menu.
+    return type !== 'attributes' || item.dataset['bsNavOverflow'] !== undefined;
   }
 
   private availableWidth(): number {
