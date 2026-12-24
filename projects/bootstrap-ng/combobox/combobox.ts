@@ -19,7 +19,7 @@ import {
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { BsMenu } from 'bootstrap-ng/menu';
 import { BsControl, BsFormControlSize, BsValueControl } from 'bootstrap-ng/forms';
-import { configToken, provideConfig, uniqueId } from 'bootstrap-ng/util';
+import { configToken, isImeKey, provideConfig, uniqueId } from 'bootstrap-ng/util';
 import { BsComboboxHost, normalize } from './shared';
 
 /**
@@ -253,17 +253,7 @@ export class BsComboboxSearch {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    // Safari ends the composition before the keydown that cancels it, and marks that key with 229.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else tells it apart.
-    if (event.isComposing || event.keyCode === 229) {
-      // The keys belong to the input method; keep its Escape from closing the menu.
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        if (!event.isComposing) {
-          // Keep Safari from clearing the search field itself.
-          event.preventDefault();
-        }
-      }
+    if (isImeKey(event)) {
       return;
     }
     if (event.key === 'ArrowDown') {

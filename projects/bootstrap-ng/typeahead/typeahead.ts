@@ -28,6 +28,7 @@ import {
   BsLiveAnnouncer,
   BsResponsivePlacement,
   configToken,
+  isImeKey,
   provideConfig,
   uniqueId,
 } from 'bootstrap-ng/util';
@@ -356,7 +357,7 @@ export class BsTypeahead<T = unknown> implements ControlValueAccessor {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) {
+    if (isImeKey(event)) {
       return;
     }
     const count = this.results().length;

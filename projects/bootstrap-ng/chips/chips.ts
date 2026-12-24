@@ -18,6 +18,7 @@ import {
   BsLiveAnnouncer,
   BsTheme,
   configToken,
+  isImeKey,
   provideConfig,
   themeClass,
 } from 'bootstrap-ng/util';
@@ -341,7 +342,7 @@ export class BsChipInput extends BsValueControl<string[]> {
   }
 
   protected onInputKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) {
+    if (isImeKey(event)) {
       return;
     }
     const input = this.input().nativeElement;
