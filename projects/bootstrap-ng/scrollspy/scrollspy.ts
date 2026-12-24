@@ -73,6 +73,19 @@ export class BsScrollspy {
   /** Scrolls smoothly to a section when its link is clicked, unless the user prefers reduced motion. */
   readonly smoothScroll = input(this.config.smoothScroll ?? false, { transform: booleanAttribute });
 
+  /**
+   * The `rootMargin` of the `IntersectionObserver` that finds the active section, such as
+   * `0px 0px -40%`. It replaces `topMargin`, which is easier for most pages.
+   */
+  readonly rootMargin = input<string | null>(null);
+  /**
+   * The `threshold` of that observer: how much of a section, from 0 to 1, has to be in
+   * view to become active. Takes several, also as an attribute: `threshold="0,0.5"`.
+   */
+  readonly threshold = input<number | number[], number | number[] | string>(0, {
+    transform: parseThreshold,
+  });
+
   /** Id of the active section. */
   readonly activeId = signal<string | null>(null);
   /** Emits the id of each section that becomes active. */
@@ -128,6 +141,8 @@ export class BsScrollspy {
     effect((onCleanup) => {
       const nav = this.nav();
       this.topMargin();
+      this.rootMargin();
+      this.threshold();
       nav.addEventListener('click', this.onNavClick);
       onCleanup(() => nav.removeEventListener('click', this.onNavClick));
       if (nav !== this.currentNav) {
@@ -154,10 +169,13 @@ export class BsScrollspy {
     this.disconnect();
     this.collect();
     const root = this.scrollRoot();
+    const threshold = this.threshold();
+    const minRatio = Math.min(...[threshold].flat());
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          // By the specification a section intersects from its first pixel, whatever the threshold.
+          if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
             this.intersecting.add(entry.target);
           } else {
             this.intersecting.delete(entry.target);
@@ -165,7 +183,11 @@ export class BsScrollspy {
         }
         this.computeActive();
       },
-      { root, rootMargin: this.rootMargin(root) },
+      {
+        root,
+        rootMargin: this.rootMargin() ?? this.topRootMargin(root),
+        threshold,
+      },
     );
     this.sections.forEach((section) => observer.observe(section));
     this.observer = observer;
@@ -280,7 +302,7 @@ export class BsScrollspy {
    * again with a new margin when that height changes, as Bootstrap does.
    */
   private watchResize(root: HTMLElement | null): void {
-    if (this.topMargin().endsWith('%')) {
+    if (this.rootMargin() !== null || this.topMargin().endsWith('%')) {
       return;
     }
     const height = () => (root ?? this.document.documentElement).clientHeight;
@@ -301,7 +323,7 @@ export class BsScrollspy {
     }
   }
 
-  private rootMargin(root: HTMLElement | null): string {
+  private topRootMargin(root: HTMLElement | null): string {
     const value = this.topMargin();
     let percent = Number.parseFloat(value) || 0;
     if (!value.endsWith('%')) {
@@ -329,6 +351,17 @@ export class BsScrollspy {
     this.intersecting.clear();
     this.atBottom = false;
   }
+}
+
+function parseThreshold(value: number | number[] | string): number | number[] {
+  // The observer throws for values outside of 0 to 1.
+  const clamp = (ratio: number) => Math.min(Math.max(ratio || 0, 0), 1);
+  if (typeof value === 'number') {
+    return clamp(value);
+  }
+  const ratios =
+    typeof value === 'string' ? value.split(',').map((part) => Number.parseFloat(part)) : value;
+  return ratios.length ? ratios.map((ratio) => clamp(ratio)) : 0;
 }
 
 function decode(hash: string): string {

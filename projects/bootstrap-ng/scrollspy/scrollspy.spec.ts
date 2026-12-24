@@ -350,3 +350,50 @@ describe('BsScrollspy without a scroll area', () => {
     expect(removed).toHaveBeenCalledWith('resize', resize);
   });
 });
+
+describe('BsScrollspy observer options', () => {
+  @Component({
+    imports: [BsScrollspy],
+    template: `
+      <nav #toc><a href="#observed">Observed</a></nav>
+      <div [bsScrollspy]="toc" [rootMargin]="rootMargin()" [threshold]="threshold()">
+        <section id="observed">Observed</section>
+      </div>
+    `,
+  })
+  class ObserverHost {
+    readonly rootMargin = signal<string | null>('0px 0px -40%');
+    readonly threshold = signal<string | number | number[]>('0,0.5');
+  }
+
+  it('passes rootMargin and threshold on, and falls back to topMargin', async () => {
+    const observe = vi.spyOn(IntersectionObserver.prototype, 'observe');
+    const observers = () =>
+      observe.mock.contexts
+        .filter((_, index) => (observe.mock.calls[index]?.[0] as HTMLElement).id === 'observed')
+        .map((context) => {
+          const observer = context as IntersectionObserver;
+          return [observer.rootMargin, observer.thresholds];
+        });
+    const fixture = TestBed.createComponent(ObserverHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    expect(observers()).toEqual([['0px 0px -40% 0px', [0, 0.5]]]);
+
+    fixture.componentInstance.rootMargin.set(null);
+    await fixture.whenStable();
+    expect(observers().at(-1)).toEqual(['0px 0px -88% 0px', [0, 0.5]]);
+
+    // Out of range values would throw.
+    fixture.componentInstance.threshold.set(50);
+    await fixture.whenStable();
+    expect(observers().at(-1)).toEqual(['0px 0px -88% 0px', [1]]);
+    fixture.componentInstance.threshold.set([0.25, -1]);
+    await fixture.whenStable();
+    expect(observers().at(-1)).toEqual(['0px 0px -88% 0px', [0, 0.25]]);
+    fixture.componentInstance.threshold.set([]);
+    await fixture.whenStable();
+    expect(observers().at(-1)).toEqual(['0px 0px -88% 0px', [0]]);
+    observe.mockRestore();
+  });
+});

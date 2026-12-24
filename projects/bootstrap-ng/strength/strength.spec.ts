@@ -118,3 +118,28 @@ describe('BsStrength', () => {
     expect(meter.hasAttribute('data-bs-strength')).toBe(false);
   });
 });
+
+describe('BsStrength strengthChange', () => {
+  @Component({
+    imports: [BsStrength],
+    template: `<div
+      bsStrength
+      [password]="password()"
+      (strengthChange)="levels.push($event)"></div>`,
+  })
+  class ChangeHost {
+    readonly password = signal('');
+    readonly levels: (string | null)[] = [];
+  }
+
+  it('emits when the level changes', async () => {
+    const fixture = TestBed.createComponent(ChangeHost);
+    await fixture.whenStable();
+    const { password, levels } = fixture.componentInstance;
+    for (const value of ['a', 'ab', 'Abcdefgh1!@#xyzw', '']) {
+      password.set(value);
+      await fixture.whenStable();
+    }
+    expect(levels).toEqual(['weak', 'strong', null]);
+  });
+});

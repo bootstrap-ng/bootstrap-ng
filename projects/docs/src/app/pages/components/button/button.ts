@@ -8,6 +8,10 @@ import { ButtonSizesExample } from './examples/sizes';
 import sizesHtml from './examples/sizes.html' with { loader: 'text' };
 import { ButtonStyledExample } from './examples/styled';
 import styledHtml from './examples/styled.html' with { loader: 'text' };
+import { ButtonToggleExample } from './examples/toggle';
+import toggleHtml from './examples/toggle.html' with { loader: 'text' };
+// @ts-expect-error The text loader returns the file's source, not the module.
+import toggleTs from './examples/toggle.ts' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Button',
@@ -44,6 +48,15 @@ const PAGE: DocsPageData = {
       example: ButtonStyledExample,
       html: styledHtml,
     },
+    {
+      id: 'toggle',
+      title: 'Toggle buttons',
+      description:
+        'Bind <code>[(pressed)]</code> for a button that stays pressed until it is clicked again. It sets <code>.active</code> and <code>aria-pressed</code>.',
+      example: ButtonToggleExample,
+      html: toggleHtml,
+      ts: toggleTs,
+    },
   ],
   api: [
     {
@@ -79,6 +92,20 @@ const PAGE: DocsPageData = {
           type: 'boolean',
           default: 'false',
           description: 'Adds a gradient and shadow.',
+        },
+        {
+          name: 'pressed',
+          type: 'boolean | null',
+          default: 'null',
+          description:
+            'true or false makes a toggle button that changes on click. Supports [(pressed)].',
+        },
+      ],
+      outputs: [
+        {
+          name: 'pressedChange',
+          type: 'boolean | null',
+          description: 'Emits the new state when the button is clicked.',
         },
       ],
     },

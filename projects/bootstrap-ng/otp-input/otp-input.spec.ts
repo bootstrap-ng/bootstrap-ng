@@ -430,3 +430,29 @@ describe('BsOtp', () => {
     await vi.waitFor(() => expect(slots()).toEqual(['1', '2', '', '']));
   });
 });
+
+describe('BsOtp pasteTransformer', () => {
+  @Component({
+    imports: [BsOtp, BsOtpInput],
+    template: `
+      <div bsOtp [pasteTransformer]="codeOnly">
+        <input bsOtpInput maxlength="4" aria-label="Code" />
+      </div>
+    `,
+  })
+  class PasteHost {
+    readonly codeOnly = (text: string) => /code: (.*)/.exec(text)?.[1] ?? text;
+  }
+
+  it('changes pasted text before it is filtered', async () => {
+    const fixture = TestBed.createComponent(PasteHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    input.focus();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text', 'Order 99, code: 12-34');
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+    expect(input.value).toBe('1234');
+  });
+});

@@ -73,6 +73,20 @@ const PAGE: DocsPageData = {
           default: 'false',
           description: 'Scrolls smoothly to a section when its link is clicked.',
         },
+        {
+          name: 'rootMargin',
+          type: 'string | null',
+          default: 'null',
+          description:
+            'rootMargin of the IntersectionObserver that finds the active section. Replaces topMargin.',
+        },
+        {
+          name: 'threshold',
+          type: 'number | number[] | string',
+          default: '0',
+          description:
+            'threshold of that observer: how much of a section, from 0 to 1, has to be in view to become active. Several can be a list or, as an attribute, "0,0.5".',
+        },
       ],
       outputs: [
         {

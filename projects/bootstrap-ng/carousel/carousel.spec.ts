@@ -596,3 +596,33 @@ describe('BsCarousel', () => {
     }
   });
 });
+
+describe('BsCarouselItem interval', () => {
+  @Component({
+    imports: [BsCarousel, BsCarouselItem],
+    template: `
+      <div style="position: fixed; top: -1000px">
+        <div bsCarousel class="carousel-fade" autoplay interval="60000" [(active)]="active">
+          <div class="carousel-inner">
+            <div bsCarouselItem interval="50">One</div>
+            <div bsCarouselItem>Two</div>
+          </div>
+        </div>
+      </div>
+    `,
+  })
+  class IntervalHost {
+    readonly active = signal(0);
+  }
+
+  it('overrides the interval of the carousel for that slide', async () => {
+    const fixture = TestBed.createComponent(IntervalHost);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    const carousel: HTMLElement = fixture.nativeElement.querySelector('[bsCarousel]');
+    fixture.detectChanges();
+    expect(carousel.style.getPropertyValue('--bs-carousel-interval')).toBe('50ms');
+    await vi.waitFor(() => expect(fixture.componentInstance.active()).toBe(1));
+    await fixture.whenStable();
+    expect(carousel.style.getPropertyValue('--bs-carousel-interval')).toBe('60000ms');
+  });
+});
