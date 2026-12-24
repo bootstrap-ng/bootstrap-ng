@@ -626,3 +626,77 @@ describe('BsCarouselItem interval', () => {
     expect(carousel.style.getPropertyValue('--bs-carousel-interval')).toBe('60000ms');
   });
 });
+
+describe('BsCarousel with late slides', () => {
+  @Component({
+    imports: [BsCarousel, BsCarouselItem],
+    template: `
+      <div style="position: fixed; top: -1000px">
+        <div bsCarousel autoplay ends="wrap" interval="50" [(active)]="active">
+          <div class="carousel-inner">
+            @for (slide of slides(); track slide) {
+              <div bsCarouselItem>{{ slide }}</div>
+            }
+          </div>
+        </div>
+      </div>
+    `,
+  })
+  class LateHost {
+    readonly active = signal(0);
+    readonly slides = signal<string[]>([]);
+  }
+
+  it.each([[[]], [['One']]])('plays when slides are added after %j', async (slides) => {
+    const fixture = TestBed.createComponent(LateHost);
+    const { active } = fixture.componentInstance;
+    fixture.componentInstance.slides.set(slides);
+    await fixture.whenStable();
+    // Longer than the interval, so its timer has run out.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(active()).toBe(0);
+    fixture.componentInstance.slides.set(['One', 'Two', 'Three']);
+    await vi.waitFor(() => expect(active()).toBe(1));
+  });
+});
+
+describe('BsCarousel in a hidden element', () => {
+  // Bootstrap's CSS isn't loaded in unit tests, so lay the slides out as it does.
+  @Component({
+    imports: [BsCarousel, BsCarouselItem],
+    template: `
+      <div
+        style="position: fixed; top: -1000px; width: 100px"
+        [style.display]="visible() ? 'block' : 'none'">
+        <div bsCarousel [(active)]="active">
+          <div
+            class="carousel-inner"
+            style="display: flex; overflow-x: auto; scroll-snap-type: x mandatory">
+            @for (i of [0, 1, 2]; track i) {
+              <div bsCarouselItem style="flex: 0 0 100%; scroll-snap-align: start">{{ i }}</div>
+            }
+          </div>
+        </div>
+      </div>
+    `,
+  })
+  class HiddenHost {
+    readonly active = signal(2);
+    readonly visible = signal(false);
+  }
+
+  it('shows the active slide once it is visible', async () => {
+    const fixture = TestBed.createComponent(HiddenHost);
+    await fixture.whenStable();
+    const inner: HTMLElement = fixture.nativeElement.querySelector('.carousel-inner');
+    // A scroll just before it was hidden is still handled, but must not change the slide.
+    inner.dispatchEvent(new Event('scroll'));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(fixture.componentInstance.active()).toBe(2);
+
+    fixture.componentInstance.visible.set(true);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(inner.scrollLeft).toBe(200));
+    expect(fixture.componentInstance.active()).toBe(2);
+  });
+});
