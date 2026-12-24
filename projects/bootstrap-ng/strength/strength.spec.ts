@@ -142,4 +142,29 @@ describe('BsStrength strengthChange', () => {
     }
     expect(levels).toEqual(['weak', 'strong', null]);
   });
+
+  @Component({
+    imports: [BsStrength, ReactiveFormsModule],
+    template: `
+      <input #plain type="password" value="Abcdefgh1!@#xyzw" aria-label="Plain" />
+      <div bsStrength [input]="plain" (strengthChange)="levels.push($event)"></div>
+      <input #bound type="password" [formControl]="control" aria-label="Bound" />
+      <div bsStrength [input]="bound" (strengthChange)="levels.push($event)"></div>
+      <button type="button" (click)="control.setValue('a')">Change</button>
+    `,
+  })
+  class InitialHost {
+    readonly control = new FormControl('Abcdefgh1!@#xyzw');
+    readonly levels: (string | null)[] = [];
+  }
+
+  it('does not emit for the initial password of an input', async () => {
+    const fixture = TestBed.createComponent(InitialHost);
+    await fixture.whenStable();
+    const { levels } = fixture.componentInstance;
+    expect(levels).toEqual([]);
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(levels).toEqual(['weak']);
+  });
 });
