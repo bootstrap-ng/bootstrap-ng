@@ -403,7 +403,7 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'placement',
-          type: 'BsPlacement',
+          type: 'BsResponsivePlacement',
           default: "'bottom-start'",
           description: 'Where the calendar opens.',
         },

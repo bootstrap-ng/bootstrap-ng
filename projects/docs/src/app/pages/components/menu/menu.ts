@@ -14,6 +14,8 @@ import { MenuSubmenuTriggerExample } from './examples/submenu-trigger';
 import submenuTriggerHtml from './examples/submenu-trigger.html' with { loader: 'text' };
 // @ts-expect-error The text loader returns the file's source, not the module.
 import submenuTriggerTs from './examples/submenu-trigger.ts' with { loader: 'text' };
+import { MenuResponsiveExample } from './examples/responsive';
+import responsiveHtml from './examples/responsive.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Menu',
@@ -43,6 +45,14 @@ const PAGE: DocsPageData = {
         "Set <code>placement</code> to position the menu, and <code>autoClose</code> to choose which clicks close it: <code>true</code>, <code>'inside'</code>, <code>'outside'</code> or <code>false</code>.",
       example: MenuOptionsExample,
       html: optionsHtml,
+    },
+    {
+      id: 'responsive-placement',
+      title: 'Responsive placement',
+      description:
+        'Prefix a placement with a breakpoint (<code>sm</code>, <code>md</code>, <code>lg</code>, <code>xl</code> or <code>2xl</code>) to use it from that width up, such as <code>placement="bottom-start md:end-start"</code>. The value without a prefix applies below them, or <code>bottom-start</code> if there is none.',
+      example: MenuResponsiveExample,
+      html: responsiveHtml,
     },
     {
       id: 'offset-and-container',
@@ -84,7 +94,7 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'placement',
-          type: 'BsPlacement',
+          type: 'BsResponsivePlacement',
           default: "'bottom-start'",
           description: 'Where the menu appears next to its toggle.',
         },

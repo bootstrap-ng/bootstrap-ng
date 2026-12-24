@@ -8,6 +8,7 @@ import {
   shift,
   size,
 } from '@floating-ui/dom';
+import type { BsBreakpoint } from './theme';
 
 type BsSide = 'top' | 'bottom' | 'left' | 'right' | 'start' | 'end';
 
@@ -16,6 +17,53 @@ type BsSide = 'top' | 'bottom' | 'left' | 'right' | 'start' | 'end';
  * `start` and `end` follow the text direction, like Bootstrap's logical placements.
  */
 export type BsPlacement = BsSide | `${BsSide}-start` | `${BsSide}-end`;
+
+/**
+ * A placement that can change at Bootstrap's breakpoints: space-separated placements,
+ * each with an optional breakpoint prefix that applies it from that width up. For
+ * example, `'top md:end'` is on top on narrow screens and at the end from `md` up.
+ */
+export type BsResponsivePlacement =
+  BsPlacement | `${BsPlacement} ${BsBreakpoint}:${string}` | `${BsBreakpoint}:${string}`;
+
+/** Bootstrap's breakpoints from narrow to wide, for pages without its `--bs-breakpoint-*` variables. */
+const BREAKPOINTS: readonly (readonly [name: BsBreakpoint, minWidth: string])[] = [
+  ['sm', '576px'],
+  ['md', '768px'],
+  ['lg', '1024px'],
+  ['xl', '1280px'],
+  ['2xl', '1536px'],
+];
+
+/**
+ * The placement that applies at the current viewport width: the one of the widest
+ * matching breakpoint, or else the one without a prefix, or else `fallback`.
+ */
+function activePlacement(
+  placement: BsResponsivePlacement,
+  fallback: BsPlacement = 'bottom-start',
+): BsPlacement {
+  if (!placement.includes(':')) {
+    return placement as BsPlacement;
+  }
+  const placements = new Map<string, BsPlacement>();
+  for (const part of placement.split(/\s+/).filter(Boolean)) {
+    const [value = '', breakpoint = ''] = part.split(':').reverse();
+    placements.set(breakpoint, value as BsPlacement);
+  }
+  const styles = getComputedStyle(document.documentElement);
+  let active = placements.get('') ?? fallback;
+  for (const [name, defaultWidth] of BREAKPOINTS) {
+    const value = placements.get(name);
+    if (value) {
+      const minWidth = styles.getPropertyValue(`--bs-breakpoint-${name}`).trim() || defaultWidth;
+      if (matchMedia(`(min-width: ${minWidth})`).matches) {
+        active = value;
+      }
+    }
+  }
+  return active;
+}
 
 /** Resolves `start` / `end` sides to `left` / `right` for the element's text direction. */
 export function resolvePlacement(placement: BsPlacement, element: Element): Placement {
@@ -26,7 +74,10 @@ export function resolvePlacement(placement: BsPlacement, element: Element): Plac
 }
 
 export interface FloatingOptions {
-  placement: BsPlacement;
+  /** Read again on every update, so a responsive placement follows the window's width. */
+  placement: BsResponsivePlacement;
+  /** Used where a responsive placement sets none for the width. Defaults to `'bottom-start'`. */
+  defaultPlacement?: BsPlacement;
   /**
    * Distance from the trigger, in pixels, or `mainAxis` (distance) and `crossAxis`
    * (shift along the trigger).
@@ -102,6 +153,7 @@ export function autoPosition(
   const update = async () => {
     const {
       placement,
+      defaultPlacement,
       fallbackPlacements,
       arrow: arrowElement,
       strategy = 'absolute',
@@ -142,7 +194,7 @@ export function autoPosition(
     }
 
     const result = await computePosition(reference, floating, {
-      placement: resolvePlacement(placement, reference),
+      placement: resolvePlacement(activePlacement(placement, defaultPlacement), reference),
       middleware,
       strategy,
     });

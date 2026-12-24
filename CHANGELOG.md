@@ -2,6 +2,10 @@
 
 Notable changes to bootstrap-ng. While Bootstrap 6 is in alpha, any release may include breaking changes.
 
+## Unreleased
+
+- Tooltip, popover, menu, combobox, datepicker and typeahead: `placement` can change at breakpoints, such as `placement="top md:end"`.
+
 ## 6.0.0-alpha.19 - 2026-12-23
 
 - Combobox: `bsComboboxSearch` inputs get `type="search"` automatically, and Escape clears the typed text before a second Escape closes the menu.

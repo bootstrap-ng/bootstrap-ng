@@ -179,5 +179,11 @@ declare module '*.svg' {
       description:
         "Where a tooltip, popover or menu opens: 'top', 'bottom', 'left', 'right', 'start' or 'end', optionally followed by '-start' or '-end'.",
     },
+    {
+      name: 'BsResponsivePlacement',
+      type: 'string union',
+      description:
+        "A BsPlacement, or several separated by spaces with breakpoint prefixes, such as 'top md:end lg:bottom'.",
+    },
   ];
 }

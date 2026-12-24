@@ -6,6 +6,8 @@ import { TooltipTemplateExample } from './examples/template';
 import templateHtml from './examples/template.html' with { loader: 'text' };
 import { TooltipOptionsExample } from './examples/options';
 import optionsHtml from './examples/options.html' with { loader: 'text' };
+import { TooltipResponsiveExample } from './examples/responsive';
+import responsiveHtml from './examples/responsive.html' with { loader: 'text' };
 
 const PAGE: DocsPageData = {
   title: 'Tooltip',
@@ -19,6 +21,14 @@ const PAGE: DocsPageData = {
         'Pass the text to <code>bsTooltip</code> and choose a <code>placement</code>. The trigger gets <code>aria-describedby</code> while the tooltip is shown.',
       example: TooltipBasicExample,
       html: basicHtml,
+    },
+    {
+      id: 'responsive-placement',
+      title: 'Responsive placement',
+      description:
+        'Prefix a placement with a breakpoint (<code>sm</code>, <code>md</code>, <code>lg</code>, <code>xl</code> or <code>2xl</code>) to use it from that width up, such as <code>placement="top md:end"</code>. The value without a prefix applies below them, or <code>top</code> if there is none.',
+      example: TooltipResponsiveExample,
+      html: responsiveHtml,
     },
     {
       id: 'template',
@@ -51,7 +61,7 @@ const PAGE: DocsPageData = {
         },
         {
           name: 'placement',
-          type: 'BsPlacement',
+          type: 'BsResponsivePlacement',
           default: "'top'",
           description:
             'Where the tip appears. start and end follow the text direction. Flips when there is no room.',

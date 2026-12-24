@@ -19,7 +19,7 @@ import {
   adjacentTabbable,
   autoPosition,
   containsFloating,
-  BsPlacement,
+  BsResponsivePlacement,
   BsPositionStrategy,
   configToken,
   provideConfig,
@@ -64,8 +64,11 @@ type FocusTarget = 'first' | 'last';
 
 /** Defaults for the inputs of menus. Inputs set on a component win over them. */
 export interface BsMenuConfig {
-  /** Where the menu appears next to its toggle. `start` and `end` follow the text direction. */
-  placement: BsPlacement;
+  /**
+   * Where the menu appears next to its toggle. `start` and `end` follow the text direction.
+   * Takes breakpoint prefixes, such as `bottom-start md:end-start`.
+   */
+  placement: BsResponsivePlacement;
   /** CSS position of the menu. `'fixed'` escapes ancestors with `overflow: hidden`. */
   strategy: BsPositionStrategy;
   /**
@@ -139,8 +142,11 @@ export class BsMenu implements OnDestroy {
   private readonly openState = linkedSignal(() => this.openInput());
   /** Current open state. */
   readonly isOpen = this.openState.asReadonly();
-  /** Where the menu appears next to its toggle. `start` and `end` follow the text direction. */
-  readonly placement = input<BsPlacement>(this.config.placement ?? 'bottom-start');
+  /**
+   * Where the menu appears next to its toggle. `start` and `end` follow the text direction.
+   * Takes breakpoint prefixes, such as `bottom-start md:end-start`.
+   */
+  readonly placement = input<BsResponsivePlacement>(this.config.placement ?? 'bottom-start');
   /** CSS position of the menu. `'fixed'` escapes ancestors with `overflow: hidden`. */
   readonly strategy = input<BsPositionStrategy>(this.config.strategy ?? 'absolute');
   /**

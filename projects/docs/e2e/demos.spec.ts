@@ -544,6 +544,16 @@ test('a tooltip shows on hover and on focus', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toHaveText('Tooltip on top');
 });
 
+test('a tooltip changes its placement at breakpoints', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto('components/tooltip/');
+  await example(page, 'responsive-placement').getByRole('button', { name: 'Top, end' }).focus();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toHaveAttribute('data-bs-placement', 'top');
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(tooltip).toHaveAttribute('data-bs-placement', 'bottom');
+});
+
 test('a tooltip with an HTML template keeps the spaces between tags', async ({ page }) => {
   await page.goto('components/tooltip/');
   await example(page, 'template').getByRole('button', { name: 'Tooltip with HTML' }).hover();

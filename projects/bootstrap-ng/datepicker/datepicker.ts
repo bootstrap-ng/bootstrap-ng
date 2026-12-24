@@ -34,7 +34,7 @@ import {
 } from '@angular/forms';
 import {
   autoPosition,
-  BsPlacement,
+  BsResponsivePlacement,
   configToken,
   getTransitionDuration,
   provideConfig,
@@ -115,7 +115,7 @@ export interface BsDatepickerConfig {
   /** What happens to typed text that isn't accepted: put back or kept to fix. */
   invalidBehavior: BsDateInvalidBehavior;
   /** Where the calendar opens. */
-  placement: BsPlacement;
+  placement: BsResponsivePlacement;
   /** Accessible name of the calendar popup. */
   calendarLabel: string;
   /** Size of an input datepicker. */
@@ -282,7 +282,7 @@ export class BsDatepicker extends BsValueControl<BsDateValue> implements Validat
    */
   readonly openOnFocus = input(this.config.openOnFocus ?? true, { transform: booleanAttribute });
   /** Where the calendar opens. */
-  readonly placement = input<BsPlacement>(this.config.placement ?? 'bottom-start');
+  readonly placement = input<BsResponsivePlacement>(this.config.placement ?? 'bottom-start');
   /** Accessible name of the calendar popup. */
   readonly calendarLabel = input(this.config.calendarLabel ?? 'Choose date');
   /**
